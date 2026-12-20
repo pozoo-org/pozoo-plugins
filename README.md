@@ -2,7 +2,7 @@
 
 **把一件出口商品（或阿里国际站主推品）丢给你的 AI，几分钟同时拿到「经过官网核验的海外 B2B 线下买家 + 六平台社媒垂直测评达人」以及可直接转发给老板/客户的密码门禁分享页。**
 
-> [English README](./README.en.md) · [免登录体验真实分享页（105 位美国机械键盘达人）](https://app.pozhuai.com/share/88932984-c60e-400e-8a37-3ea5bb17aa33) · [Web 工作台](https://app.pozhuai.com/new?mode=dual) · [官网文档](https://pozhuai.com/integrations/) · [国际站双路方案](https://pozhuai.com/alibaba/)
+> [English README](./README.en.md) · [免登录体验真实分享页（105 位美国机械键盘达人）](https://app.pozhuai.com/share/88932984-c60e-400e-8a37-3ea5bb17aa33) · [Web 工作台](https://app.pozhuai.com/new?mode=dual) · [Chrome 伴侣插件（审核中）](https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn) · [官网文档](https://pozhuai.com/integrations/) · [国际站双路方案](https://pozhuai.com/alibaba/)
 
 无需安装本地桥接脚本，所有支持远程 **Streamable HTTP MCP** 的 AI 客户端（Claude、ChatGPT、Cursor、Codex、WorkBuddy、豆包工作等）只需填一个地址：
 
@@ -72,6 +72,11 @@ url = "https://api.pozhuai.com/mcp"
 | [`adapters/codex/`](./adapters/codex/README.md) | OpenAI Codex `config.toml` 配置 |
 | [`adapters/workbuddy/`](./adapters/workbuddy/README.md) | WorkBuddy 远程 MCP 与 Skill 导入模板 |
 | [`adapters/doubao/`](./adapters/doubao/README.md) | 豆包工作 / 扣子 MCP 接入指引与 3 组外贸双路剧本模板 |
+
+## 浏览器伴侣插件（Chrome / Edge）
+
+- **Chrome Web Store（审核中，过审自动上线）**：<https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn>（ID：`gpdddpfmmmdjenkklknnldhfpncgpcjn`）
+- **用途与权限边界**：Manifest V3 轻量伴侣插件，仅申请 `activeTab`、`scripting`、`storage` 最小本地权限；仅在用户主动点击插件图标时于本地读取阿里国际站或外贸独立站当前页公开商品规格，通过本地 URL Hash 一键预填到 [Pozoo 双路工作台](https://app.pozhuai.com/new?mode=dual)，零店铺密码与 Cookie 接触，零远程代码（隐私政策见 [pozhuai.com/privacy](https://pozhuai.com/privacy/)）。
 
 ## 校验
 

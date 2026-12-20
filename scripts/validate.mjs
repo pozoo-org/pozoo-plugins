@@ -7,6 +7,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 
 const EXPECTED_MCP_URL = "https://api.pozhuai.com/mcp";
+const EXPECTED_CHROME_STORE_URL =
+  "https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn";
 const BANNED_PATTERN =
   /EnsembleData|CommonStack|Findymail|Serper|Apollo|pozoo\.cn|pz_live_[A-Za-z0-9]{12,}|AKID[A-Za-z0-9]{16,}/;
 
@@ -79,6 +81,11 @@ const doubao = JSON.parse(
 );
 assert.equal(doubao.mcpEndpoint, EXPECTED_MCP_URL);
 assert.ok(doubao.workflows.length >= 3);
+
+for (const readme of ["README.md", "README.en.md"]) {
+  const md = await fs.readFile(path.join(ROOT, readme), "utf8");
+  assert.ok(md.includes(EXPECTED_CHROME_STORE_URL), `${readme} must include Chrome Web Store URL`);
+}
 
 console.log(
   `[OK] pozoo-plugins validated: ${files.length} files scanned, ${jsonChecked} JSON manifests valid, 0 leaks.`,

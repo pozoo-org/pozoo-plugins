@@ -2,7 +2,7 @@
 
 **Give any AI agent one product brief (or Alibaba.com listing) and get both verified overseas B2B offline buyers and 6-platform product-demo creators — delivered as ready-to-share password-gated web pages in minutes.**
 
-> [中文文档](./README.md) · [Live Interactive Sample (105 US Mechanical Keyboard Creators, No Login)](https://app.pozhuai.com/share/88932984-c60e-400e-8a37-3ea5bb17aa33) · [Web Workbench](https://app.pozhuai.com/new?mode=dual) · [API & MCP Docs](https://pozhuai.com/integrations/) · [llms.txt](https://pozhuai.com/llms.txt)
+> [中文文档](./README.md) · [Live Interactive Sample (105 US Mechanical Keyboard Creators, No Login)](https://app.pozhuai.com/share/88932984-c60e-400e-8a37-3ea5bb17aa33) · [Web Workbench](https://app.pozhuai.com/new?mode=dual) · [Chrome Extension (In Review)](https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn) · [API & MCP Docs](https://pozhuai.com/integrations/) · [llms.txt](https://pozhuai.com/llms.txt)
 
 No local bridge script required. Connect any **Streamable HTTP MCP** host (Claude, ChatGPT, Cursor, Codex, WorkBuddy, Doubao Work) to a single endpoint:
 
@@ -66,3 +66,8 @@ Generate a scoped `pz_live_*` Personal API Key (`read` / `tools` / `jobs`, optio
 - [`skills/pozoo-growth/SKILL.md`](./skills/pozoo-growth/SKILL.md) — Portable Agent Skill enforcing 0-credit balance checks, direction confirmation before spend, and share-link delivery.
 - [`mcp-registry/server.json`](./mcp-registry/server.json) — Official MCP Registry manifest.
 - [`adapters/claude/`](./adapters/claude/README.md) · [`adapters/cursor/`](./adapters/cursor/README.md) · [`adapters/codex/`](./adapters/codex/README.md) · [`adapters/workbuddy/`](./adapters/workbuddy/README.md) · [`adapters/doubao/`](./adapters/doubao/README.md) — Ready-to-use client connectors and workflow prompt packs.
+
+## Browser Companion Extension (Chrome / Edge)
+
+- **Chrome Web Store (pending review, auto-publishes upon approval)**: <https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn> (Extension ID: `gpdddpfmmmdjenkklknnldhfpncgpcjn`)
+- **Minimal-permission Manifest V3 companion**: Requests only `activeTab`, `scripting`, and `storage`. On explicit click on any Alibaba.com or export product page, locally extracts public title, category, MOQ, price, and specs into [Pozoo Dual Workbench](https://app.pozhuai.com/new?mode=dual) via local URL hash — zero account credentials, zero background browsing tracking, and zero remote code ([Privacy Policy](https://pozhuai.com/en/privacy/)).
