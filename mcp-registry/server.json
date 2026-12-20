@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "com.pozhuai/pozoo-mcp",
+  "title": "Pozoo (破竹) Global B2B Buyer & Creator Sourcing",
+  "description": "Pay-for-results B2B global buyer discovery, AI website verification, decision-maker enrichment, 6-platform creator sourcing, own-mailbox outreach, and password-gated share delivery via 44 Streamable HTTP MCP tools.",
+  "version": "1.0.0",
+  "websiteUrl": "https://pozhuai.com/integrations/",
+  "repository": {
+    "url": "https://github.com/pozoo-org/pozoo-plugins",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.pozhuai.com/mcp"
+    }
+  ],
+  "authentication": {
+    "oauth2": {
+      "protectedResourceMetadata": "https://api.pozhuai.com/.well-known/oauth-protected-resource",
+      "authorizationServerMetadata": "https://api.pozhuai.com/.well-known/oauth-authorization-server",
+      "scopes": ["read", "tools", "jobs"]
+    },
+    "bearerApiKey": {
+      "prefix": "pz_live_",
+      "header": "Authorization",
+      "scheme": "Bearer"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "mcpEndpoint": "https://api.pozhuai.com/mcp",
+  "workflows": [
+    {
+      "id": "smoke-check",
+      "title": "0 积分账号与余额自检",
+      "prompt": "请先调用 pozoo_account_status 查看我的破竹账号与可用积分，再读取 pozoo://pricing/actions 确认动作单价，答完停下来等我指示。"
+    },
+    {
+      "id": "alibaba-dual-prospecting",
+      "title": "阿里国际站单品双路拓客（B2B 买家 + 海外达人）",
+      "prompt": "请先调用 pozoo_account_status 检查余额。然后根据我提供的阿里国际站商品卖点与目标国家，同步调用 pozoo_job_create（默认目标 20 家、contacts=false）和 pozoo_creator_job_create（默认 TikTok/Instagram/YouTube、目标 15 位、预算上限 50 积分）。当两路进入 confirmation 状态后，把买家方向与达人方向汇总给我确认，经我同意后再调用确认接口启动。"
+    },
+    {
+      "id": "share-delivery",
+      "title": "0 积分生成密码门禁公开分享页",
+      "prompt": "请把刚完成的任务（job 或 creator_job）调用 pozoo_share_manage 创建一个带访问密码和前 5 条免密预览的公开分享页，返回可直接转发给老板或客户的分享链接与密码。"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+# OpenAI Codex (~/.codex/config.toml)
+[mcp_servers.pozoo]
+url = "https://api.pozhuai.com/mcp"

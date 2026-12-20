@@ -1,0 +1,10 @@
+{
+  "name": "@pozoo/plugins",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Public MCP configs, portable Agent Skills, and client adapters for Pozoo (破竹)",
+  "scripts": {
+    "test": "node scripts/validate.mjs"
+  }
+}
