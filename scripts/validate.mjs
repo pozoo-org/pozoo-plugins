@@ -6,17 +6,22 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 
-const EXPECTED_MCP_URL = "https://api.pozhuai.com/mcp";
+const EXPECTED_ORIGIN = "https://api.pozhuai.com";
+const EXPECTED_MCP_URL = `${EXPECTED_ORIGIN}/mcp`;
 const EXPECTED_CHROME_STORE_URL =
   "https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn";
+const EXPECTED_RELEASES_URL =
+  "https://github.com/pozoo-org/pozoo-plugins/releases";
 const BANNED_PATTERN =
   /EnsembleData|CommonStack|Findymail|Serper|Apollo|pozoo\.cn|pz_live_[A-Za-z0-9]{12,}|AKID[A-Za-z0-9]{16,}/;
+const SKIP_DIRS = new Set([".git", "node_modules", "dist"]);
+const BINARY_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".ico", ".zip"]);
 
 async function walk(dir) {
   const entries = await fs.readdir(dir, { withFileTypes: true });
   const files = [];
   for (const entry of entries) {
-    if (entry.name === ".git" || entry.name === "node_modules") continue;
+    if (SKIP_DIRS.has(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       files.push(...(await walk(full)));
@@ -30,11 +35,16 @@ async function walk(dir) {
 const SELF_PATH = fileURLToPath(import.meta.url);
 const files = await walk(ROOT);
 let jsonChecked = 0;
+let textChecked = 0;
 
 for (const file of files) {
   if (path.resolve(file) === path.resolve(SELF_PATH)) continue;
+  const ext = path.extname(file).toLowerCase();
+  if (BINARY_EXTS.has(ext)) continue;
+
   const rel = path.relative(ROOT, file);
   const content = await fs.readFile(file, "utf8");
+  textChecked += 1;
   assert.doesNotMatch(
     content,
     BANNED_PATTERN,
@@ -46,6 +56,26 @@ for (const file of files) {
   }
 }
 
+const pkg = JSON.parse(await fs.readFile(path.join(ROOT, "package.json"), "utf8"));
+assert.match(pkg.version, /^\d+\.\d+\.\d+$/, "package.json version must be semver");
+
+const cliSource = await fs.readFile(path.join(ROOT, "cli", "pozoo.mjs"), "utf8");
+assert.ok(
+  cliSource.includes(`export const CLI_VERSION = "${pkg.version}";`),
+  `cli/pozoo.mjs CLI_VERSION must match package.json (${pkg.version})`,
+);
+assert.ok(
+  cliSource.includes(`export const DEFAULT_ORIGIN = "${EXPECTED_ORIGIN}";`),
+  "cli/pozoo.mjs DEFAULT_ORIGIN must point to production API origin",
+);
+
+const iconBuf = await fs.readFile(path.join(ROOT, "assets", "pozoo-128.png"));
+assert.deepEqual(
+  [...iconBuf.subarray(0, 8)],
+  [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+  "assets/pozoo-128.png must be a valid PNG image",
+);
+
 const serverJson = JSON.parse(
   await fs.readFile(path.join(ROOT, "mcp-registry", "server.json"), "utf8"),
 );
@@ -56,10 +86,40 @@ const skillMd = await fs.readFile(
   path.join(ROOT, "skills", "pozoo-growth", "SKILL.md"),
   "utf8",
 );
-assert.match(skillMd, /^---\r?\nname: pozoo-growth\r?\ndescription: .+/);
+const skillFrontmatter = skillMd.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+assert.ok(skillFrontmatter, "skills/pozoo-growth/SKILL.md must start with YAML frontmatter");
+assert.match(skillFrontmatter[1], /^name: pozoo-growth$/m);
+assert.match(skillFrontmatter[1], /^description: .+/m);
+assert.ok(
+  skillFrontmatter[1].includes(`version: "${pkg.version}"`),
+  `skills/pozoo-growth/SKILL.md version must match package.json (${pkg.version})`,
+);
 assert.ok(skillMd.includes(EXPECTED_MCP_URL));
 assert.ok(skillMd.includes("pozoo_account_status"));
 assert.ok(skillMd.includes("pozoo_share_manage"));
+assert.ok(skillMd.includes("pozoo-cli auth login"));
+
+const accioPlugin = JSON.parse(
+  await fs.readFile(path.join(ROOT, "adapters", "accio", "plugin.json"), "utf8"),
+);
+assert.equal(accioPlugin.name, "pozoo-growth");
+assert.equal(accioPlugin.icon, "pozoo.png");
+assert.ok(accioPlugin.displayName && accioPlugin.description);
+
+const accioClis = JSON.parse(
+  await fs.readFile(path.join(ROOT, "adapters", "accio", "clis.json"), "utf8"),
+);
+assert.equal(accioClis.tools[0].id, "pozoo-cli");
+assert.equal(accioClis.tools[0].source.commandName, "pozoo-cli");
+assert.equal(accioClis.tools[0].source.type, "node-cli");
+assert.equal(accioClis.tools[0].source.entry, "scripts/pozoo.mjs");
+assert.equal(accioClis.tools[0].source.moduleFormat, "esm");
+
+const accioDesc = (
+  await fs.readFile(path.join(ROOT, "adapters", "accio", "description.md"), "utf8")
+).trim();
+assert.ok(accioDesc.length >= 40, "adapters/accio/description.md must not be empty");
+await fs.access(path.join(ROOT, "adapters", "accio", "README.md"));
 
 const claudeMcp = JSON.parse(
   await fs.readFile(path.join(ROOT, "adapters", "claude", "mcp.json"), "utf8"),
@@ -85,8 +145,16 @@ assert.ok(doubao.workflows.length >= 3);
 for (const readme of ["README.md", "README.en.md"]) {
   const md = await fs.readFile(path.join(ROOT, readme), "utf8");
   assert.ok(md.includes(EXPECTED_CHROME_STORE_URL), `${readme} must include Chrome Web Store URL`);
+  assert.ok(md.includes(EXPECTED_RELEASES_URL), `${readme} must include GitHub Releases URL`);
+  assert.ok(md.includes("Accio Work"), `${readme} must document Alibaba Accio Work package`);
+  assert.ok(md.includes("sidePanel"), `${readme} must list current sidePanel Chrome permission`);
+  assert.doesNotMatch(
+    md,
+    /`storage`/,
+    `${readme} must not reference removed Chrome extension storage permission`,
+  );
 }
 
 console.log(
-  `[OK] pozoo-plugins validated: ${files.length} files scanned, ${jsonChecked} JSON manifests valid, 0 leaks.`,
+  `[OK] pozoo-plugins v${pkg.version} validated: ${textChecked} text files scanned, ${jsonChecked} JSON manifests valid, 0 leaks.`,
 );

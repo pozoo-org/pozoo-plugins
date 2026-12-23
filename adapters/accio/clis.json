@@ -1,0 +1,22 @@
+{
+  "tools": [
+    {
+      "id": "pozoo-cli",
+      "displayName": "Pozoo 破竹 MCP 云端工具",
+      "description": "通过浏览器一键 OAuth 登录 Pozoo 破竹，直接调用全部 44 项海外 B2B 买家发现、官网核验、决策人调研、六平台达人寻源与加密分享能力。",
+      "verifyArgs": ["--version"],
+      "usageExamples": [
+        "pozoo-cli doctor",
+        "pozoo-cli auth login",
+        "pozoo-cli tool pozoo_account_status"
+      ],
+      "exposure": "all-agents",
+      "source": {
+        "type": "node-cli",
+        "entry": "scripts/pozoo.mjs",
+        "commandName": "pozoo-cli",
+        "moduleFormat": "esm"
+      }
+    }
+  ]
+}

@@ -1,11 +1,23 @@
 ---
 name: pozoo-growth
-description: Use Pozoo (破竹) MCP (https://api.pozhuai.com/mcp) to run pay-for-results overseas B2B buyer discovery, website verification, decision-maker enrichment, 6-platform social creator sourcing, Alibaba.com single-product dual-channel prospecting, curated lead lists, and password-gated share link delivery.
+version: "1.1.0"
+display_name: "Pozoo 破竹外贸双路获客"
+display_name_en: "Pozoo Global B2B Buyer & Creator Sourcing"
+description: Use Pozoo (破竹) MCP (https://api.pozhuai.com/mcp) or bundled pozoo-cli to run pay-for-results overseas B2B buyer discovery, website verification, decision-maker enrichment, 6-platform social creator sourcing, Alibaba.com single-product dual-channel prospecting, curated lead lists, and password-gated share link delivery.
 ---
 
 # Pozoo Growth Skill (B2B Buyers + 6-Platform Creators)
 
-Use this skill whenever the user asks to find overseas B2B buyers/distributors, verify company websites, research decision-makers, source overseas TikTok/Instagram/YouTube/Reddit/Threads/Twitch creators, run dual-channel prospecting from an Alibaba.com product listing, or package results into password-gated share links via the Pozoo MCP server (`https://api.pozhuai.com/mcp`).
+Use this skill whenever the user asks to find overseas B2B buyers/distributors, verify company websites, research decision-makers, source overseas TikTok/Instagram/YouTube/Reddit/Threads/Twitch creators, run dual-channel prospecting from an Alibaba.com product listing, or package results into password-gated share links via Pozoo (`https://api.pozhuai.com/mcp`).
+
+## 0. Execution Mode (Native MCP vs Bundled `pozoo-cli`)
+
+- **Native Remote MCP Hosts (Claude / Cursor / Codex / ChatGPT / remote WorkBuddy)**: call `pozoo_*` MCP tools and `pozoo://*` resources directly.
+- **CLI-Packaged Desktop Agents (Alibaba Accio Work / offline WorkBuddy / Doubao Work)**:
+  - In **Accio Work**: run the registered `pozoo-cli` command directly.
+  - In **WorkBuddy / Doubao Work**: run `node <skill_dir>/scripts/pozoo.mjs` (Node.js 20+ ESM, zero dependencies).
+  - First check connectivity & sign-in with `pozoo-cli doctor`; if `signed_in` is `false`, run `pozoo-cli auth login` so the user can approve once in their browser (no repeated password if already logged into `app.pozhuai.com`).
+  - Discover all live tools with `pozoo-cli tools`, invoke any MCP tool with `pozoo-cli tool <tool_name> --input '<json>'` (or `--input-file <path>`), read guides with `pozoo-cli guide <b2b|growth-loop|pricing>`, and write local CSV exports with `pozoo-cli export <b2b|creator> <job_id> --out <file.csv>`.
 
 ## 1. Non-Negotiable Guardrails
 
@@ -34,7 +46,7 @@ When the user provides a product brief or Alibaba.com listing + target country:
 4. Present both direction plans for confirmation, then monitor with `pozoo_job_board` and `pozoo_creator_job_status`.
 5. Once complete, offer 0-credit delivery via:
    - `pozoo_share_manage` (`action: "create"`, `target_type: "job"` or `"creator_job"`, with optional `password` and `preview_limit`) to hand back ready-to-forward share links (`share_url`).
-   - `pozoo_job_export` / `pozoo_creator_job_export` for CSV export, or `pozoo_list_manage` to save curated leads into a persistent list.
+   - `pozoo_job_export` / `pozoo_creator_job_export` (or `pozoo-cli export`) for CSV export, or `pozoo_list_manage` to save curated leads into a persistent list.
 
 ### B. Atomic Fast Verification (1–5 Companies or 1–10 Creators)
 - Single company review: `pozoo_company_review` (only charges on `high_match` / `worth_reaching`).

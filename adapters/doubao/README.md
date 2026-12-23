@@ -10,7 +10,11 @@
   - 支持 OAuth 2.1 的宿主：直接填 URL 走浏览器一键确认授权；
   - 需静态密钥的工作流节点：在 [app.pozhuai.com/integrations?tab=keys](https://app.pozhuai.com/integrations?tab=keys) 创建按最小作用域（`read` / `tools` / `jobs`）和日积分上限受控的 `pz_live_*` 密钥，配置请求头 `Authorization: Bearer pz_live_...`（切勿把密钥写进公开提示词或对话记录）。
 
-## 2. 开箱即用外贸双路工作流模板
+## 2. 离线一键 Skill 包（可选）
+
+如果当前豆包工作桌面端或企业版支持导入本地 Skill `.zip` 包，也可直接从 [GitHub Releases](https://github.com/pozoo-org/pozoo-plugins/releases/latest) 下载 `pozoo-doubaowork-v*.zip` 导入（内置 `SKILL.md` 与零依赖 `scripts/pozoo.mjs`，通过浏览器 OAuth 2.1 一键登录直连云端 MCP）。
+
+## 3. 开箱即用外贸双路工作流模板
 
 参考同目录 [`workflow-prompts.json`](./workflow-prompts.json)，内置 3 组高频场景提示词，可直接粘贴进智能体系统指令或快捷入口：
 

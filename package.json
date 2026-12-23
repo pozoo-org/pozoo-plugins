@@ -1,10 +1,19 @@
 {
   "name": "@pozoo/plugins",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Public MCP configs, portable Agent Skills, and client adapters for Pozoo (破竹)",
+  "description": "Public MCP configs, zero-dependency MCP CLI, portable Agent Skills, and offline plugin packages (Accio Work, WorkBuddy, Doubao Work) for Pozoo (破竹)",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "pozoo-cli": "./cli/pozoo.mjs"
+  },
   "scripts": {
-    "test": "node scripts/validate.mjs"
+    "validate": "node scripts/validate.mjs",
+    "build:packages": "node scripts/build-packages.mjs",
+    "test:cli": "node --test tests/*.test.mjs",
+    "test": "node scripts/validate.mjs && node scripts/build-packages.mjs && node --test tests/*.test.mjs"
   }
 }

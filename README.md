@@ -2,21 +2,43 @@
 
 **把一件出口商品（或阿里国际站主推品）丢给你的 AI，几分钟同时拿到「经过官网核验的海外 B2B 线下买家 + 六平台社媒垂直测评达人」以及可直接转发给老板/客户的密码门禁分享页。**
 
-> [English README](./README.en.md) · [免登录体验真实分享页（105 位美国机械键盘达人）](https://app.pozhuai.com/share/88932984-c60e-400e-8a37-3ea5bb17aa33) · [Web 工作台](https://app.pozhuai.com/new?mode=dual) · [Chrome 伴侣插件（审核中）](https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn) · [官网文档](https://pozhuai.com/integrations/) · [国际站双路方案](https://pozhuai.com/alibaba/)
+> [English README](./README.en.md) · [下载三端离线插件包（Releases）](https://github.com/pozoo-org/pozoo-plugins/releases/latest) · [免登录体验真实分享页（105 位美国机械键盘达人）](https://app.pozhuai.com/share/88932984-c60e-400e-8a37-3ea5bb17aa33) · [Web 工作台](https://app.pozhuai.com/new?mode=dual) · [Chrome 侧边栏插件（审核中）](https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn) · [官网文档](https://pozhuai.com/integrations/) · [国际站双路方案](https://pozhuai.com/alibaba/)
 
-无需安装本地桥接脚本，所有支持远程 **Streamable HTTP MCP** 的 AI 客户端（Claude、ChatGPT、Cursor、Codex、WorkBuddy、豆包工作等）只需填一个地址：
+支持 **两种零门槛接入方式**，共用同一套 `https://api.pozhuai.com/mcp` 后端协议、同一账号与积分账本：
 
-```text
-https://api.pozhuai.com/mcp
-```
+1. **原生远程 MCP（推荐）**：Claude、ChatGPT、Cursor、Codex、支持远程 MCP 的 WorkBuddy / 豆包工作等，只需填 `https://api.pozhuai.com/mcp`，走 OAuth 2.1 浏览器一键授权。
+2. **离线即装插件包（阿里 Accio Work / WorkBuddy / 豆包工作）**：从 [GitHub Releases](https://github.com/pozoo-org/pozoo-plugins/releases/latest) 直接下载 `.zip` 导入宿主，内置零依赖 `pozoo-cli`（Node 20+ ESM）与 `pozoo-growth` Skill，首次调用自动拉起浏览器 OAuth 2.1 免密确认并直连云端 MCP。
 
-- **OAuth 2.1 免重复输密码一键授权**：填完地址首次触发时自动跳到 `app.pozhuai.com/oauth/authorize`，已登录工作台点一次确认即可连通；随时可在工作台「账号设置 → 账号与设备」撤销。
+- **OAuth 2.1 免重复输密码一键授权**：首次触发时自动跳到 `app.pozhuai.com/oauth/authorize`，已登录工作台点一次确认即可连通；随时可在工作台「账号设置 → 账号与设备」撤销。
 - **44 项扁平工具 + 3 份只读指南**：零嵌套 `$ref`，覆盖 B2B 全球地图召回、官网 AI 核验、决策人调研、六平台达人寻源、八平台社媒探索、自有邮箱建联与密码分享交付。
 - **按结果计费，免年费**：与 Web 工作台同账号、同任务、同价；新用户送 100 体验积分，不匹配企业/达人 0 积分，查余额/目录/导出/分享全部 0 积分。
 
 ---
 
-## 30 秒快速接入（任选 1 种）
+## 桌面 AI 宿主离线插件包（阿里 Accio Work / WorkBuddy / 豆包工作）
+
+前往 [GitHub Releases](https://github.com/pozoo-org/pozoo-plugins/releases/latest) 下载对应平台 `.zip`（附 `checksums.sha256` 校验文件）：
+
+| 目标宿主 | 发行包文件名 | 导入方式与说明 |
+|---|---|---|
+| **阿里 Accio Work** | `pozoo-accio-v*.zip` | 在 Accio Work 插件中心选择本地 `.zip` 导入；注册 `pozoo-cli` 与 `pozoo-growth` Skill，详情见 [`adapters/accio/README.md`](./adapters/accio/README.md) |
+| **WorkBuddy** | `pozoo-workbuddy-v*.zip` | 导入为本地 Skill 包（内置 `SKILL.md` + `scripts/pozoo.mjs`）；如宿主支持远程 MCP 也可直连 [`adapters/workbuddy/`](./adapters/workbuddy/README.md) |
+| **豆包工作** | `pozoo-doubaowork-v*.zip` | 导入为本地 Skill 包（内置 `SKILL.md` + `scripts/pozoo.mjs`）；支持远程 MCP 的环境也可参考 [`adapters/doubao/`](./adapters/doubao/README.md) |
+
+导入后在对话里让 AI 先跑一次 0 积分检查：
+
+> 「先用 `pozoo-cli doctor` 检查连通状态，没登录就执行 `pozoo-cli auth login` 拉起浏览器授权，然后告诉我可用积分。」
+
+本地自建三端 `.zip` 包（无需额外依赖，Node.js 20+）：
+
+```bash
+npm run build:packages
+# 产物输出至 dist/pozoo-{accio,workbuddy,doubaowork}-v*.zip 与 dist/checksums.sha256
+```
+
+---
+
+## 原生远程 MCP 30 秒接入（任选 1 种）
 
 ### 方式 1：Claude Code 一行命令（推荐）
 
@@ -45,7 +67,7 @@ url = "https://api.pozhuai.com/mcp"
 
 ### 方式 4：Claude.ai / ChatGPT / WorkBuddy / 豆包工作等图形客户端
 
-新增远程 MCP / Custom Connector → 填入 `https://api.pozhuai.com/mcp` → 认证选 **OAuth** 并在浏览器一键确认。无头脚本或不支持 OAuth 的客户端，可在工作台「API Key」页签签发 `pz_live_*` 密钥并配置请求头 `Authorization: Bearer pz_live_...`（切勿把密钥直接发进对话）。
+新增远程 MCP / Custom Connector → 填入 `https://api.pozhuai.com/mcp` → 认证选 **OAuth** 并在浏览器一键确认。无头脚本或不支持 OAuth 的客户端，可在工作台「API Key」页签签发 `pz_live_*` 密钥并配置请求头 `Authorization: Bearer pz_live_...`（或环境变量 `POZOO_API_KEY`，切勿把密钥直接发进对话）。
 
 ---
 
@@ -65,20 +87,21 @@ url = "https://api.pozhuai.com/mcp"
 
 | 路径 | 适用宿主 / 用途 |
 |---|---|
-| [`skills/pozoo-growth/SKILL.md`](./skills/pozoo-growth/SKILL.md) | 跨宿主外贸双路增长 Agent Skill（教 AI 先查余额、先确认方向、合规交付分享页） |
+| [`cli/pozoo.mjs`](./cli/pozoo.mjs) | 零依赖单文件 Node 20+ 薄 CLI（OAuth 2.1 DCR+PKCE、Refresh 轮换、直连远程 MCP、CSV 导出） |
+| [`skills/pozoo-growth/SKILL.md`](./skills/pozoo-growth/SKILL.md) | 跨宿主外贸双路增长 Agent Skill（兼容原生 MCP 与 `pozoo-cli`，强制先查余额、先确认方向） |
+| [`adapters/accio/`](./adapters/accio/README.md) | 阿里 Accio Work 插件清单（`plugin.json` / `clis.json` / 说明与安装指南） |
+| [`adapters/workbuddy/`](./adapters/workbuddy/README.md) | WorkBuddy 远程 MCP 与离线 Skill 包指南 |
+| [`adapters/doubao/`](./adapters/doubao/README.md) | 豆包工作 / 扣子 MCP 接入指引、离线 Skill 包与 3 组外贸双路剧本模板 |
+| [`adapters/claude/`](./adapters/claude/README.md) · [`adapters/cursor/`](./adapters/cursor/README.md) · [`adapters/codex/`](./adapters/codex/README.md) | Claude / Cursor / OpenAI Codex 远程 MCP 配置 |
+| [`scripts/build-packages.mjs`](./scripts/build-packages.mjs) | 零依赖纯 Node PKZIP 打包器，一键产出 Accio / WorkBuddy / 豆包工作三端 `.zip` |
 | [`mcp-registry/server.json`](./mcp-registry/server.json) | 官方 Model Context Protocol Registry 元数据清单 |
-| [`adapters/claude/`](./adapters/claude/README.md) | Claude Code / Claude Desktop / Claude.ai 配置指引 |
-| [`adapters/cursor/`](./adapters/cursor/README.md) | Cursor `.cursor/mcp.json` 配置 |
-| [`adapters/codex/`](./adapters/codex/README.md) | OpenAI Codex `config.toml` 配置 |
-| [`adapters/workbuddy/`](./adapters/workbuddy/README.md) | WorkBuddy 远程 MCP 与 Skill 导入模板 |
-| [`adapters/doubao/`](./adapters/doubao/README.md) | 豆包工作 / 扣子 MCP 接入指引与 3 组外贸双路剧本模板 |
 
-## 浏览器伴侣插件（Chrome / Edge）
+## 浏览器侧边栏插件（Chrome / Edge）
 
 - **Chrome Web Store（审核中，过审自动上线）**：<https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn>（ID：`gpdddpfmmmdjenkklknnldhfpncgpcjn`）
-- **用途与权限边界**：Manifest V3 轻量伴侣插件，仅申请 `activeTab`、`scripting`、`storage` 最小本地权限；仅在用户主动点击插件图标时于本地读取阿里国际站或外贸独立站当前页公开商品规格，通过本地 URL Hash 一键预填到 [Pozoo 双路工作台](https://app.pozhuai.com/new?mode=dual)，零店铺密码与 Cookie 接触，零远程代码（隐私政策见 [pozhuai.com/privacy](https://pozhuai.com/privacy/)）。
+- **用途与权限边界**：Manifest V3 侧边栏工作台插件，仅申请 `activeTab`、`scripting`、`sidePanel` 三项最小权限（零 `host_permissions`）；打开侧边栏即可直接使用完整 Pozoo 找客、决策人调研、达人寻源与单品双路拓客能力，点击读取按钮时仅在本地提取阿里国际站或外贸独立站当前页公开商品规格，零店铺密码与后台浏览采集，零远程代码（隐私政策见 [pozhuai.com/privacy](https://pozhuai.com/privacy/)）。
 
-## 校验
+## 校验、打包与单测
 
 ```bash
 npm test
