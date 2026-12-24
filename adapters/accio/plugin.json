@@ -1,7 +1,7 @@
 {
   "name": "pozoo-growth",
   "displayName": "Pozoo 破竹外贸获客",
-  "description": "在 Accio Work 中同步拓展海外 B2B 线下买家与六平台社媒测评达人，逐家核验官网、调研采购决策人并生成加密分享页。",
+  "description": "在 Accio Work 中一站调用全球海关情报查询、海外 B2B 线下买家拓展、六平台社媒达人寻源、决策人调研与加密分享页交付。",
   "icon": "pozoo.png",
   "author": "Pozoo · 破竹",
   "category": "marketing",
@@ -9,6 +9,7 @@
     "Pozoo",
     "破竹",
     "外贸获客",
+    "海关数据",
     "B2B买家",
     "海外达人",
     "阿里国际站"

@@ -2,7 +2,7 @@
 
 **Give any AI agent one product brief (or Alibaba.com listing) and get both verified overseas B2B offline buyers and 6-platform product-demo creators — delivered as ready-to-share password-gated web pages in minutes.**
 
-> [中文文档](./README.md) · [Offline Plugin ZIPs (Releases)](https://github.com/pozoo-org/pozoo-plugins/releases/latest) · [Live Interactive Sample (105 US Mechanical Keyboard Creators, No Login)](https://app.pozhuai.com/share/88932984-c60e-400e-8a37-3ea5bb17aa33) · [Web Workbench](https://app.pozhuai.com/new?mode=dual) · [Chrome Side Panel Extension (In Review)](https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn) · [API & MCP Docs](https://pozhuai.com/integrations/) · [llms.txt](https://pozhuai.com/llms.txt)
+> [中文文档](./README.md) · [Offline Plugin ZIPs (Releases)](https://github.com/pozoo-org/pozoo-plugins/releases/latest) · [Global Customs Intelligence](https://pozhuai.com/customs/) · [Live Interactive Sample (105 US Mechanical Keyboard Creators, No Login)](https://app.pozhuai.com/share/88932984-c60e-400e-8a37-3ea5bb17aa33) · [Web Workbench](https://app.pozhuai.com/new?mode=dual) · [Chrome Side Panel Extension (In Review)](https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn) · [API & MCP Docs](https://pozhuai.com/integrations/) · [llms.txt](https://pozhuai.com/llms.txt)
 
 Connect via **native remote Streamable HTTP MCP** or import a **zero-dependency offline `.zip` plugin package** (for Alibaba Accio Work, WorkBuddy, or Doubao Work) — both share the same `https://api.pozhuai.com/mcp` endpoint, account, and pay-for-results credit ledger.
 
@@ -11,7 +11,7 @@ https://api.pozhuai.com/mcp
 ```
 
 - **OAuth 2.1 + PKCE + Dynamic Client Registration**: Point your client at the URL above (or run `pozoo-cli auth login` in CLI-based desktop hosts). If you are already signed into `app.pozhuai.com`, approve in 1 click without re-entering your password. Revoke anytime in Account Settings -> Account & Devices.
-- **44 flat tools + 3 read-only resources**: Zero nested `$ref`; covers Google Maps recall, AI website verification, decision-maker research, 6-platform creator sourcing, 8-platform social exploration, own-mailbox outreach, lists/exclusions, and password-gated share delivery.
+- **48 flat tools + 4 read-only resources**: Zero nested `$ref`; covers global customs & trade intelligence (HS importer discovery, company trade profiles, bill-of-lading shipments), Google Maps recall, AI website verification, decision-maker research, 6-platform creator sourcing, 8-platform social exploration, own-mailbox outreach, lists/exclusions, and password-gated share delivery.
 - **Pay-for-results credits, no annual contract**: Unified account, jobs, and pricing ledger with the web workbench. Unmatched companies/creators cost 0 credits; status checks, directory reads, CSV exports, and share pages are always 0 credits.
 
 ---

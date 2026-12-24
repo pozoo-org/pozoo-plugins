@@ -1,6 +1,6 @@
 {
   "name": "@pozoo/plugins",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Public MCP configs, zero-dependency MCP CLI, portable Agent Skills, and offline plugin packages (Accio Work, WorkBuddy, Doubao Work) for Pozoo (破竹)",

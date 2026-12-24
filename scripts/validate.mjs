@@ -13,7 +13,7 @@ const EXPECTED_CHROME_STORE_URL =
 const EXPECTED_RELEASES_URL =
   "https://github.com/pozoo-org/pozoo-plugins/releases";
 const BANNED_PATTERN =
-  /EnsembleData|CommonStack|Findymail|Serper|Apollo|pozoo\.cn|pz_live_[A-Za-z0-9]{12,}|AKID[A-Za-z0-9]{16,}/;
+  /EnsembleData|CommonStack|Findymail|Serper|Apollo|ImportYeti|Apify|uktradeinfo|HMRC|ised-isde|CBSA|cid-bdic|Zauba|Panjiva|ImportGenius|pozoo\.cn|pz_live_[A-Za-z0-9]{12,}|AKID[A-Za-z0-9]{16,}/i;
 const SKIP_DIRS = new Set([".git", "node_modules", "dist"]);
 const BINARY_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".ico", ".zip"]);
 
@@ -97,6 +97,7 @@ assert.ok(
 assert.ok(skillMd.includes(EXPECTED_MCP_URL));
 assert.ok(skillMd.includes("pozoo_account_status"));
 assert.ok(skillMd.includes("pozoo_share_manage"));
+assert.ok(skillMd.includes("pozoo_customs_discover"));
 assert.ok(skillMd.includes("pozoo-cli auth login"));
 
 const accioPlugin = JSON.parse(

@@ -15,12 +15,13 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const CLI_VERSION = "1.1.0";
+export const CLI_VERSION = "1.2.0";
 export const DEFAULT_ORIGIN = "https://api.pozhuai.com";
 const DEFAULT_SCOPES = "read tools jobs";
 const GUIDE_ALIASES = {
   b2b: "pozoo://playbook/b2b",
   "growth-loop": "pozoo://playbook/growth-loop",
+  customs: "pozoo://playbook/customs",
   pricing: "pozoo://pricing/actions",
 };
 
@@ -630,7 +631,7 @@ Usage:
   pozoo-cli tools [--search <keyword>]
   pozoo-cli tool <tool_name> [--input '<json>'] [--input-file <path>]
   pozoo-cli resources
-  pozoo-cli guide <b2b|growth-loop|pricing|pozoo://...>
+  pozoo-cli guide <b2b|growth-loop|customs|pricing|pozoo://...>
   pozoo-cli export <b2b|creator> <job_id> --out <file.csv> [--tier qualified|high_match|worth_reaching|all]
 
 Environment overrides:
@@ -710,7 +711,7 @@ export async function runCli(argv, env = process.env, deps = {}) {
     }
     if (cmd === "guide") {
       if (!sub) {
-        throw new PozooCliError("invalid_arguments", 400, "Specify guide: b2b | growth-loop | pricing | pozoo://...");
+        throw new PozooCliError("invalid_arguments", 400, "Specify guide: b2b | growth-loop | customs | pricing | pozoo://...");
       }
       const data = await client.readGuide(sub);
       return { payload: { ok: true, data }, exitCode: 0 };

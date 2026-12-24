@@ -2,7 +2,7 @@
 
 **把一件出口商品（或阿里国际站主推品）丢给你的 AI，几分钟同时拿到「经过官网核验的海外 B2B 线下买家 + 六平台社媒垂直测评达人」以及可直接转发给老板/客户的密码门禁分享页。**
 
-> [English README](./README.en.md) · [下载三端离线插件包（Releases）](https://github.com/pozoo-org/pozoo-plugins/releases/latest) · [免登录体验真实分享页（105 位美国机械键盘达人）](https://app.pozhuai.com/share/88932984-c60e-400e-8a37-3ea5bb17aa33) · [Web 工作台](https://app.pozhuai.com/new?mode=dual) · [Chrome 侧边栏插件（审核中）](https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn) · [官网文档](https://pozhuai.com/integrations/) · [国际站双路方案](https://pozhuai.com/alibaba/)
+> [English README](./README.en.md) · [下载三端离线插件包（Releases）](https://github.com/pozoo-org/pozoo-plugins/releases/latest) · [全球海关情报](https://pozhuai.com/customs/) · [免登录体验真实分享页（105 位美国机械键盘达人）](https://app.pozhuai.com/share/88932984-c60e-400e-8a37-3ea5bb17aa33) · [Web 工作台](https://app.pozhuai.com/new?mode=dual) · [Chrome 侧边栏插件（审核中）](https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn) · [官网文档](https://pozhuai.com/integrations/) · [国际站双路方案](https://pozhuai.com/alibaba/)
 
 支持 **两种零门槛接入方式**，共用同一套 `https://api.pozhuai.com/mcp` 后端协议、同一账号与积分账本：
 
@@ -10,7 +10,7 @@
 2. **离线即装插件包（阿里 Accio Work / WorkBuddy / 豆包工作）**：从 [GitHub Releases](https://github.com/pozoo-org/pozoo-plugins/releases/latest) 直接下载 `.zip` 导入宿主，内置零依赖 `pozoo-cli`（Node 20+ ESM）与 `pozoo-growth` Skill，首次调用自动拉起浏览器 OAuth 2.1 免密确认并直连云端 MCP。
 
 - **OAuth 2.1 免重复输密码一键授权**：首次触发时自动跳到 `app.pozhuai.com/oauth/authorize`，已登录工作台点一次确认即可连通；随时可在工作台「账号设置 → 账号与设备」撤销。
-- **44 项扁平工具 + 3 份只读指南**：零嵌套 `$ref`，覆盖 B2B 全球地图召回、官网 AI 核验、决策人调研、六平台达人寻源、八平台社媒探索、自有邮箱建联与密码分享交付。
+- **48 项扁平工具 + 4 份只读指南**：零嵌套 `$ref`，覆盖全球海关与贸易情报（HS 找进口商、企业贸易档案与提单明细）、B2B 全球地图召回、官网 AI 核验、决策人调研、六平台达人寻源、八平台社媒探索、自有邮箱建联与密码分享交付。
 - **按结果计费，免年费**：与 Web 工作台同账号、同任务、同价；新用户送 100 体验积分，不匹配企业/达人 0 积分，查余额/目录/导出/分享全部 0 积分。
 
 ---
