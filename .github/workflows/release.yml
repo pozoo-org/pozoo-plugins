@@ -37,10 +37,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            dist/pozoo-accio-v*.zip \
-            dist/pozoo-workbuddy-v*.zip \
-            dist/pozoo-doubaowork-v*.zip \
-            dist/checksums.sha256 \
-            --title "Pozoo Plugins ${GITHUB_REF_NAME}" \
-            --generate-notes
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" \
+              dist/pozoo-accio-v*.zip \
+              dist/pozoo-workbuddy-v*.zip \
+              dist/pozoo-doubaowork-v*.zip \
+              dist/checksums.sha256 \
+              --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              dist/pozoo-accio-v*.zip \
+              dist/pozoo-workbuddy-v*.zip \
+              dist/pozoo-doubaowork-v*.zip \
+              dist/checksums.sha256 \
+              --title "Pozoo Plugins ${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi
