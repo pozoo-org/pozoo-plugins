@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.pozoo-org/pozoo",
   "title": "Pozoo",
-  "description": "Match overseas B2B buyers with audited OEM/ODM factories, FOB quotes, and direct WhatsApp contacts.",
-  "version": "0.4.0",
+  "description": "Dual-sided B2B trade MCP: free OEM/ODM factory sourcing plus overseas buyer & creator discovery.",
+  "version": "1.4.2",
   "websiteUrl": "https://sourcing.pozhuai.com/mcp-setup",
   "repository": {
     "url": "https://github.com/pozoo-org/pozoo-plugins",
