@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 
-const EXPECTED_MCP_URL = "https://sourcing.pozhuai.com/mcp";
+const EXPECTED_MCP_URL = "https://pozhuai.com/mcp";
 const EXPECTED_REGISTRY_ID = "io.github.pozoo-org/pozoo";
 const BANNED_PATTERN =
   /EnsembleData|CommonStack|Findymail|Serper|Apollo|ImportYeti|Apify|uktradeinfo|HMRC|ised-isde|CBSA|cid-bdic|Zauba|Panjiva|ImportGenius|pozoo\.cn|pz_live_[A-Za-z0-9]{12,}|AKID[A-Za-z0-9]{16,}/i;

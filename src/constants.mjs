@@ -1,5 +1,5 @@
 export const PACKAGE_NAME = "pozoo";
-export const PACKAGE_VERSION = "1.4.2";
+export const PACKAGE_VERSION = "1.4.3";
 
 export const SUPPORTED_CLIENTS = ["codex", "claude", "cursor"];
 
@@ -13,10 +13,10 @@ export const POZOO_SERVER = {
   skillName: "pozoo",
   legacySkillNames: ["pozoo-sourcing", "pozoo-growth"],
   registryId: "io.github.pozoo-org/pozoo",
-  mcpUrl: "https://sourcing.pozhuai.com/mcp",
-  websiteUrl: "https://sourcing.pozhuai.com/mcp-setup",
+  mcpUrl: "https://pozhuai.com/mcp",
+  websiteUrl: "https://pozhuai.com/integrations/",
   title: "Pozoo",
-  summary: "Match overseas B2B buyers with audited OEM/ODM factories, FOB quotes, and direct WhatsApp contacts",
+  summary: "Dual-sided global B2B trade MCP: free OEM/ODM factory sourcing plus overseas buyer, creator, and customs growth",
   loginHint: "codex mcp login pozoo",
 };
 

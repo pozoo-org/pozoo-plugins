@@ -3,15 +3,15 @@
   "name": "io.github.pozoo-org/pozoo",
   "title": "Pozoo",
   "description": "Dual-sided B2B trade MCP: free OEM/ODM factory sourcing plus overseas buyer & creator discovery.",
-  "version": "1.4.2",
-  "websiteUrl": "https://sourcing.pozhuai.com/mcp-setup",
+  "version": "1.4.3",
+  "websiteUrl": "https://pozhuai.com/integrations/",
   "repository": {
     "url": "https://github.com/pozoo-org/pozoo-plugins",
     "source": "github"
   },
   "icons": [
     {
-      "src": "https://sourcing.pozhuai.com/favicon.svg",
+      "src": "https://pozhuai.com/favicon.svg",
       "mimeType": "image/svg+xml",
       "sizes": ["any"]
     }
@@ -19,7 +19,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://sourcing.pozhuai.com/mcp"
+      "url": "https://pozhuai.com/mcp"
     }
   ]
 }

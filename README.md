@@ -1,18 +1,28 @@
 # Pozoo (`pozoo`)
 
-**Official MCP installer, Agent Skill, and Official MCP Registry distribution for Pozoo — connect your AI assistant directly to audited OEM/ODM manufacturers, live FOB quotes, and unredacted factory WhatsApp contacts.**
+**Official MCP installer, Agent Skill, and Official MCP Registry distribution for Pozoo — a dual-sided AI global trade and factory sourcing platform.**
 
-> [中文文档](./README.zh.md) · [Official MCP Registry (`io.github.pozoo-org/pozoo`)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pozoo-org%2Fpozoo/versions/latest) · [MCP Setup Guide](https://sourcing.pozhuai.com/mcp-setup) · [Live Endpoint](https://sourcing.pozhuai.com/mcp)
+> [中文文档](./README.zh.md) · [Official MCP Registry (`io.github.pozoo-org/pozoo`)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pozoo-org%2Fpozoo/versions/latest) · [Integration Guide](https://pozhuai.com/integrations/) · [Live Endpoint](https://pozhuai.com/mcp)
 
-- **One brand, one MCP**: Single remote Streamable HTTP endpoint (`https://sourcing.pozhuai.com/mcp`) listed on the Official MCP Registry as `io.github.pozoo-org/pozoo`.
-- **Passwordless OAuth 2.1 + PKCE (`S256`)**: First connection opens your browser for a 6-digit Email OTP check — zero passwords, zero API keys to copy or paste.
-- **6 focused tools**: `list_my_cases`, `open_sourcing_case`, `attach_buyer_context`, `post_case_update`, `sync_case_updates`, and `get_matched_suppliers`.
+- **One brand, one endpoint**: Unified Streamable HTTP MCP at `https://pozhuai.com/mcp` (`io.github.pozoo-org/pozoo`).
+- **Unified passwordless OAuth 2.1 + PKCE (`S256`)**: Sign in on `https://pozhuai.com/v1/oauth/authorize` with a 6-digit Email OTP — no passwords, no API keys to copy.
+- **Progressive 3-namespace toolset**: `pozoo_core_*` (4 account/profile/perspective/geo tools, 0 credits), `pozoo_buyer_*` (6 factory sourcing tools, free forever), and `pozoo_seller_*` (9 overseas buyer, creator, customs & outreach tools) — switch perspectives anytime in chat.
 
 ---
 
 ## Quick Start
 
-### Option 1: One-Line Installer (Codex / Claude Code / Cursor)
+### Option 1: Copy One Prompt into Any AI (Recommended)
+
+Paste this directly into Codex, Claude Code, Cursor, or any AI agent:
+
+```text
+Connect me to the official Pozoo MCP — a dual-sided AI platform for global B2B trade and factory sourcing (free OEM/ODM factory matching for buyers, plus overseas buyer, creator, and customs discovery for sellers).
+Run `npx -y pozoo setup` in my current environment to install the MCP and Skill (or add the remote MCP URL `https://pozhuai.com/mcp` directly if no shell is available), then start the OAuth sign-in flow (for example `codex mcp login pozoo` in Codex) so I can verify with my email.
+Once authorized, briefly tell me what you can help me with.
+```
+
+### Option 2: One-Line CLI Installer (Codex / Claude Code / Cursor)
 
 ```bash
 # Configure MCP + install the official `pozoo` Skill across Codex, Claude Code, and Cursor
@@ -30,25 +40,19 @@ npx -y pozoo uninstall
 
 Then sign in via OAuth 2.1 in your client (for example `codex mcp login pozoo` or clicking **Connect** in Claude / Cursor).
 
-### Option 2: Agent Skills Ecosystem
-
-```bash
-npx skills add pozoo-org/pozoo-plugins
-```
-
 ### Option 3: Native Remote MCP Configuration
 
 **Claude Code**
 
 ```bash
-claude mcp add --transport http pozoo https://sourcing.pozhuai.com/mcp
+claude mcp add --transport http pozoo https://pozhuai.com/mcp
 ```
 
 **Codex (`~/.codex/config.toml`)**
 
 ```toml
 [mcp_servers.pozoo]
-url = "https://sourcing.pozhuai.com/mcp"
+url = "https://pozhuai.com/mcp"
 enabled = true
 ```
 
@@ -58,7 +62,7 @@ enabled = true
 {
   "mcpServers": {
     "pozoo": {
-      "url": "https://sourcing.pozhuai.com/mcp"
+      "url": "https://pozhuai.com/mcp"
     }
   }
 }
