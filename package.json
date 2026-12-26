@@ -1,6 +1,6 @@
 {
   "name": "pozoo",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "type": "module",
   "description": "Official Pozoo MCP installer and Agent Skill for global B2B sourcing and trade (Codex, Claude Code, Cursor)",
   "license": "MIT",

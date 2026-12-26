@@ -105,9 +105,12 @@ assert.ok(
 );
 assert.ok(skillMd.includes(EXPECTED_MCP_URL));
 assert.ok(skillMd.includes(EXPECTED_REGISTRY_ID));
-assert.ok(skillMd.includes("list_my_cases"));
-assert.ok(skillMd.includes("open_sourcing_case"));
-assert.ok(skillMd.includes("get_matched_suppliers"));
+assert.ok(skillMd.includes("pozoo_core_account"));
+assert.ok(skillMd.includes("pozoo_core_profile"));
+assert.ok(skillMd.includes("pozoo_core_perspective"));
+assert.ok(skillMd.includes("pozoo_buyer_open_case"));
+assert.ok(skillMd.includes("pozoo_buyer_get_suppliers"));
+assert.ok(skillMd.includes("pozoo_seller_buyers_discover"));
 await fs.access(path.join(ROOT, "skills", "pozoo", "agents", "openai.yaml"));
 
 for (const readme of ["README.md", "README.zh.md"]) {

@@ -24,7 +24,7 @@ export async function verifyRemoteMcpOAuth(mcpUrl, { fetchImpl = globalThis.fetc
       params: {
         protocolVersion: "2025-03-26",
         capabilities: {},
-        clientInfo: { name: "pozoo-setup-verifier", version: "1.4.1" },
+        clientInfo: { name: "pozoo-setup-verifier", version: "1.4.2" },
       },
     }),
     signal: AbortSignal.timeout(10_000),
