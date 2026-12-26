@@ -1,3 +1,5 @@
+import { PACKAGE_VERSION } from "./constants.mjs";
+
 /**
  * Verifies a remote Streamable HTTP MCP endpoint's OAuth 2.1 discovery chain:
  *   1) Unauthenticated POST /mcp -> 401 + WWW-Authenticate resource_metadata
@@ -24,7 +26,7 @@ export async function verifyRemoteMcpOAuth(mcpUrl, { fetchImpl = globalThis.fetc
       params: {
         protocolVersion: "2025-03-26",
         capabilities: {},
-        clientInfo: { name: "pozoo-setup-verifier", version: "1.4.3" },
+        clientInfo: { name: "pozoo-setup-verifier", version: PACKAGE_VERSION },
       },
     }),
     signal: AbortSignal.timeout(10_000),

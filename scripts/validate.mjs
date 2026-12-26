@@ -7,6 +7,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 
 const EXPECTED_MCP_URL = "https://pozhuai.com/mcp";
+const EXPECTED_SOURCING_MCP_URL = "https://sourcing.pozhuai.com/mcp";
+const EXPECTED_GROWTH_MCP_URL = "https://pozhuai.com/mcp/growth";
 const EXPECTED_REGISTRY_ID = "io.github.pozoo-org/pozoo";
 const BANNED_PATTERN =
   /EnsembleData|CommonStack|Findymail|Serper|Apollo|ImportYeti|Apify|uktradeinfo|HMRC|ised-isde|CBSA|cid-bdic|Zauba|Panjiva|ImportGenius|pozoo\.cn|pz_live_[A-Za-z0-9]{12,}|AKID[A-Za-z0-9]{16,}/i;
@@ -52,7 +54,7 @@ for (const file of files) {
   }
 }
 
-// Enforce single unified brand layout (no legacy split packages/skills).
+// Enforce clean repo layout (ban obsolete pre-1.4 split artifacts; allow skills/sourcing & skills/growth).
 for (const legacyPath of [
   "skills/pozoo-growth",
   "skills/pozoo-sourcing",
@@ -80,7 +82,9 @@ assert.ok(
   constantsSource.includes(`export const PACKAGE_VERSION = "${pkg.version}";`),
   `src/constants.mjs PACKAGE_VERSION must match package.json (${pkg.version})`,
 );
-assert.ok(constantsSource.includes(EXPECTED_MCP_URL), "src/constants.mjs must target Pozoo MCP URL");
+assert.ok(constantsSource.includes(EXPECTED_MCP_URL), "src/constants.mjs must include unified MCP URL");
+assert.ok(constantsSource.includes(EXPECTED_SOURCING_MCP_URL), "src/constants.mjs must include sourcing MCP URL");
+assert.ok(constantsSource.includes(EXPECTED_GROWTH_MCP_URL), "src/constants.mjs must include growth MCP URL");
 assert.ok(constantsSource.includes(EXPECTED_REGISTRY_ID), "src/constants.mjs must record Official MCP Registry ID");
 await fs.access(path.join(ROOT, "bin", "pozoo.mjs"));
 
@@ -88,6 +92,7 @@ const serverJson = JSON.parse(
   await fs.readFile(path.join(ROOT, "mcp-registry", "server.json"), "utf8"),
 );
 assert.equal(serverJson.name, EXPECTED_REGISTRY_ID);
+assert.equal(serverJson.version, pkg.version, "mcp-registry/server.json version must match package.json");
 assert.equal(serverJson.remotes[0].url, EXPECTED_MCP_URL);
 assert.equal(serverJson.remotes[0].type, "streamable-http");
 assert.ok(
@@ -95,31 +100,114 @@ assert.ok(
   "mcp-registry/server.json description must satisfy 2025-12-11 <=100 char limit",
 );
 
-const skillMd = await fs.readFile(path.join(ROOT, "skills", "pozoo", "SKILL.md"), "utf8");
-const frontmatter = skillMd.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-assert.ok(frontmatter, "skills/pozoo/SKILL.md must start with YAML frontmatter");
-assert.match(frontmatter[1], /^name: pozoo$/m);
-assert.ok(
-  frontmatter[1].includes(`version: "${pkg.version}"`),
-  `skills/pozoo/SKILL.md version must match package.json (${pkg.version})`,
+async function checkSkill(dirName, expectedName, expectedUrl, requiredTerms, forbiddenTerms) {
+  const skillPath = path.join(ROOT, "skills", dirName, "SKILL.md");
+  const skillMd = await fs.readFile(skillPath, "utf8");
+  const frontmatter = skillMd.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  assert.ok(frontmatter, `skills/${dirName}/SKILL.md must start with YAML frontmatter`);
+  assert.match(frontmatter[1], new RegExp(`^name: ${expectedName}$`, "m"));
+  assert.ok(
+    frontmatter[1].includes(`version: "${pkg.version}"`),
+    `skills/${dirName}/SKILL.md version must match package.json (${pkg.version})`,
+  );
+  assert.ok(skillMd.includes(expectedUrl), `skills/${dirName}/SKILL.md must include ${expectedUrl}`);
+  for (const term of requiredTerms) {
+    assert.ok(skillMd.includes(term), `skills/${dirName}/SKILL.md missing required term: ${term}`);
+  }
+  const lower = skillMd.toLowerCase();
+  for (const banned of forbiddenTerms) {
+    assert.equal(
+      lower.includes(banned.toLowerCase()),
+      false,
+      `skills/${dirName}/SKILL.md leaked cross-vertical term: ${banned}`,
+    );
+  }
+  await fs.access(path.join(ROOT, "skills", dirName, "agents", "openai.yaml"));
+}
+
+// 1. Unified skill (`pozoo`)
+await checkSkill(
+  "pozoo",
+  "pozoo",
+  EXPECTED_MCP_URL,
+  [
+    EXPECTED_REGISTRY_ID,
+    "pozoo_core_account",
+    "pozoo_core_profile",
+    "pozoo_core_perspective",
+    "pozoo_buyer_open_case",
+    "pozoo_buyer_get_suppliers",
+    "pozoo_seller_buyers_discover",
+  ],
+  [],
 );
-assert.ok(skillMd.includes(EXPECTED_MCP_URL));
-assert.ok(skillMd.includes(EXPECTED_REGISTRY_ID));
-assert.ok(skillMd.includes("pozoo_core_account"));
-assert.ok(skillMd.includes("pozoo_core_profile"));
-assert.ok(skillMd.includes("pozoo_core_perspective"));
-assert.ok(skillMd.includes("pozoo_buyer_open_case"));
-assert.ok(skillMd.includes("pozoo_buyer_get_suppliers"));
-assert.ok(skillMd.includes("pozoo_seller_buyers_discover"));
-await fs.access(path.join(ROOT, "skills", "pozoo", "agents", "openai.yaml"));
+
+// 2. Strictly isolated buyer sourcing skill (`pozoo-sourcing`)
+await checkSkill(
+  "sourcing",
+  "pozoo-sourcing",
+  EXPECTED_SOURCING_MCP_URL,
+  [
+    "pozoo_core_account",
+    "pozoo_core_profile",
+    "pozoo_core_geo",
+    "pozoo_buyer_open_case",
+    "pozoo_buyer_get_suppliers",
+    "pozoo://sourcing-intake-guide",
+  ],
+  [
+    "pozoo_seller_",
+    "pozoo_core_perspective",
+    "pozoo-growth",
+    "customs",
+    "creator",
+    "outreach",
+    "credit",
+    "外贸获客",
+    "达人",
+    "海关",
+  ],
+);
+
+// 3. Strictly isolated seller growth skill (`pozoo-growth`)
+await checkSkill(
+  "growth",
+  "pozoo-growth",
+  EXPECTED_GROWTH_MCP_URL,
+  [
+    "pozoo_core_account",
+    "pozoo_core_profile",
+    "pozoo_core_geo",
+    "pozoo_seller_buyers_discover",
+    "pozoo_seller_creators_research",
+    "pozoo_seller_customs_intel",
+    "pozoo://playbook/b2b",
+    "pozoo://playbook/customs",
+  ],
+  [
+    "pozoo_buyer_",
+    "pozoo_core_perspective",
+    "pozoo-sourcing",
+    "open_sourcing_case",
+    "sourcing-intake-guide",
+    "prepare_sourcing_brief",
+    "oem/odm",
+    "factory sourcing",
+    "找工厂",
+  ],
+);
 
 for (const readme of ["README.md", "README.zh.md"]) {
   const md = await fs.readFile(path.join(ROOT, readme), "utf8");
-  assert.ok(md.includes(EXPECTED_MCP_URL), `${readme} must include Pozoo MCP endpoint`);
+  assert.ok(md.includes(EXPECTED_MCP_URL), `${readme} must include unified Pozoo MCP endpoint`);
+  assert.ok(md.includes(EXPECTED_SOURCING_MCP_URL), `${readme} must include sourcing MCP endpoint`);
+  assert.ok(md.includes(EXPECTED_GROWTH_MCP_URL), `${readme} must include growth MCP endpoint`);
   assert.ok(md.includes(EXPECTED_REGISTRY_ID), `${readme} must include Official MCP Registry ID`);
   assert.ok(md.includes("npx -y pozoo setup"), `${readme} must document npx -y pozoo setup`);
+  assert.ok(md.includes("--product sourcing"), `${readme} must document --product sourcing`);
+  assert.ok(md.includes("--product growth"), `${readme} must document --product growth`);
 }
 
 console.log(
-  `[OK] pozoo v${pkg.version} validated: ${textChecked} text files scanned, ${jsonChecked} JSON manifests valid, 0 leaks.`,
+  `[OK] pozoo v${pkg.version} validated: ${textChecked} text files scanned, ${jsonChecked} JSON manifests valid, 3 skills isolated with 0 leaks.`,
 );

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pozoo Growth"
+  short_description: "Overseas B2B buyer discovery, 6-platform creator research, global customs intel, and outreach"
+  default_prompt: "Use Pozoo Growth MCP to discover verified overseas B2B buyers, research decision-makers and creators, inspect global customs importers, or review my active acquisition jobs."

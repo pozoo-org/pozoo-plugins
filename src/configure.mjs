@@ -4,8 +4,16 @@ import path from "node:path";
 
 import { POZOO_SERVER } from "./constants.mjs";
 
-const CODEX_BEGIN = "# BEGIN pozoo managed MCP";
-const CODEX_END = "# END pozoo managed MCP";
+const LEGACY_CODEX_BEGIN = "# BEGIN pozoo managed MCP";
+const LEGACY_CODEX_END = "# END pozoo managed MCP";
+
+function codexBeginMarker(serverName) {
+  return `# BEGIN pozoo managed MCP (${serverName})`;
+}
+
+function codexEndMarker(serverName) {
+  return `# END pozoo managed MCP (${serverName})`;
+}
 
 async function atomicWriteText(filePath, content) {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
@@ -25,16 +33,11 @@ function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function parseCodexManagedBlock(raw) {
-  const pattern = new RegExp(
-    `${escapeRegExp(CODEX_BEGIN)}\\r?\\n([\\s\\S]*?)${escapeRegExp(CODEX_END)}`,
-  );
-  const match = raw.match(pattern);
+function parseCodexSections(body) {
   const entries = new Map();
-  if (!match) return entries;
   const sectionRegex = /\[mcp_servers\.([A-Za-z0-9_-]+)\]\r?\n([\s\S]*?)(?=\r?\n\[mcp_servers\.|$)/g;
   let m;
-  while ((m = sectionRegex.exec(match[1])) !== null) {
+  while ((m = sectionRegex.exec(body)) !== null) {
     const serverName = m[1];
     const urlMatch = m[2].match(/url\s*=\s*"([^"]+)"/);
     if (urlMatch && urlMatch[1]) {
@@ -44,16 +47,63 @@ function parseCodexManagedBlock(raw) {
   return entries;
 }
 
-function stripCodexManagedBlock(raw) {
-  const pattern = new RegExp(
-    `\\r?\\n?${escapeRegExp(CODEX_BEGIN)}[\\s\\S]*?${escapeRegExp(CODEX_END)}\\r?\\n?`,
+function parseAllCodexManagedBlocks(raw) {
+  const entries = new Map();
+  // Scoped per-server managed blocks
+  const scopedPattern = /# BEGIN pozoo managed MCP \(([A-Za-z0-9_-]+)\)\r?\n([\s\S]*?)# END pozoo managed MCP \(\1\)/g;
+  let m;
+  while ((m = scopedPattern.exec(raw)) !== null) {
+    for (const [name, url] of parseCodexSections(m[2])) {
+      entries.set(name, url);
+    }
+  }
+  // Legacy unlabelled managed block
+  const legacyPattern = new RegExp(
+    `${escapeRegExp(LEGACY_CODEX_BEGIN)}\\r?\\n([\\s\\S]*?)${escapeRegExp(LEGACY_CODEX_END)}`,
     "g",
   );
-  return raw.replace(pattern, "\n").replace(/\n{3,}/g, "\n\n").trimEnd();
+  while ((m = legacyPattern.exec(raw)) !== null) {
+    for (const [name, url] of parseCodexSections(m[1])) {
+      if (!entries.has(name)) entries.set(name, url);
+    }
+  }
+  return entries;
 }
 
-function renderCodexManagedBlock(server) {
-  return `${CODEX_BEGIN}\n[mcp_servers.${server.serverName}]\nurl = "${server.mcpUrl}"\nenabled = true\n${CODEX_END}\n`;
+function renderCodexManagedBlock(serverName, mcpUrl) {
+  return `${codexBeginMarker(serverName)}\n[mcp_servers.${serverName}]\nurl = "${mcpUrl}"\nenabled = true\n${codexEndMarker(serverName)}\n`;
+}
+
+function stripCodexManagedServer(raw, serverNamesToRemove) {
+  const removeSet = new Set(serverNamesToRemove);
+  let next = raw;
+
+  // 1. Strip any scoped block matching the target server name(s)
+  for (const name of removeSet) {
+    const scopedPattern = new RegExp(
+      `\\r?\\n?${escapeRegExp(codexBeginMarker(name))}[\\s\\S]*?${escapeRegExp(codexEndMarker(name))}\\r?\\n?`,
+      "g",
+    );
+    next = next.replace(scopedPattern, "\n");
+  }
+
+  // 2. Migrate any legacy unmarked managed block: drop target server(s) and preserve sibling servers in scoped blocks
+  const legacyPattern = new RegExp(
+    `\\r?\\n?${escapeRegExp(LEGACY_CODEX_BEGIN)}\\r?\\n([\\s\\S]*?)${escapeRegExp(LEGACY_CODEX_END)}\\r?\\n?`,
+    "g",
+  );
+  next = next.replace(legacyPattern, (_full, inner) => {
+    const entries = parseCodexSections(inner);
+    const preserved = [];
+    for (const [name, url] of entries) {
+      if (!removeSet.has(name)) {
+        preserved.push(renderCodexManagedBlock(name, url).trimEnd());
+      }
+    }
+    return preserved.length > 0 ? `\n\n${preserved.join("\n\n")}\n` : "\n";
+  });
+
+  return next.replace(/\n{3,}/g, "\n\n").trim();
 }
 
 async function readJsonSafe(filePath) {
@@ -85,8 +135,9 @@ export async function configureClients({ clients, home = homedir(), server = POZ
         if (!err || err.code !== "ENOENT") throw err;
       }
 
-      const stripped = stripCodexManagedBlock(existing);
-      const block = renderCodexManagedBlock(server);
+      const removeTargets = [server.serverName, ...(server.legacyServerNames || [])];
+      const stripped = stripCodexManagedServer(existing, removeTargets);
+      const block = renderCodexManagedBlock(server.serverName, server.mcpUrl);
       const next = stripped ? `${stripped}\n\n${block}` : block;
       await atomicWriteText(configPath, next);
       results.push({
@@ -102,7 +153,6 @@ export async function configureClients({ clients, home = homedir(), server = POZ
       doc.mcpServers = {};
     }
 
-    // Migrate any legacy Pozoo-managed server keys cleanly to the single `pozoo` entry.
     for (const legacyName of server.legacyServerNames || []) {
       const legacyEntry = doc.mcpServers[legacyName];
       if (legacyEntry && isPozooManagedUrl(legacyEntry.url)) {
@@ -132,9 +182,10 @@ export async function configureClients({ clients, home = homedir(), server = POZ
   return results;
 }
 
-export async function uninstallClientConfigs({ clients, home = homedir(), server = POZOO_SERVER }) {
+export async function uninstallClientConfigs({ clients, home = homedir(), server = POZOO_SERVER, servers = null }) {
+  const targetServers = Array.isArray(servers) && servers.length > 0 ? servers : [server];
+  const allNames = [...new Set(targetServers.flatMap((s) => [s.serverName, ...(s.legacyServerNames || [])]))];
   const results = [];
-  const allNames = [server.serverName, ...(server.legacyServerNames || [])];
 
   for (const client of clients) {
     const configPath = getClientConfigPath(client, home);
@@ -147,13 +198,13 @@ export async function uninstallClientConfigs({ clients, home = homedir(), server
         results.push({ client, path: configPath, removed: [] });
         continue;
       }
-      const managed = parseCodexManagedBlock(existing);
+      const managed = parseAllCodexManagedBlocks(existing);
       const removed = [];
       for (const name of allNames) {
         if (managed.has(name)) removed.push(name);
       }
       if (removed.length > 0) {
-        const stripped = stripCodexManagedBlock(existing);
+        const stripped = stripCodexManagedServer(existing, removed);
         const next = stripped ? `${stripped}\n` : "";
         await atomicWriteText(configPath, next);
       }
@@ -200,7 +251,7 @@ export async function inspectClientConfigs({ clients, home = homedir(), server =
       } catch {
         raw = "";
       }
-      const managed = parseCodexManagedBlock(raw);
+      const managed = parseAllCodexManagedBlocks(raw);
       const detectCodex = (name) => {
         if (managed.has(name)) return managed.get(name);
         const looseRegex = new RegExp(

@@ -1,7 +1,14 @@
 import { homedir } from "node:os";
 
 import { configureClients, inspectClientConfigs, uninstallClientConfigs } from "./configure.mjs";
-import { PACKAGE_NAME, PACKAGE_VERSION, POZOO_SERVER, resolveClients } from "./constants.mjs";
+import {
+  PACKAGE_NAME,
+  PACKAGE_VERSION,
+  POZOO_SERVER,
+  PRODUCTS,
+  resolveClients,
+  resolveProduct,
+} from "./constants.mjs";
 import { inspectInstalledSkill, installSkill, uninstallSkill } from "./install-skill.mjs";
 import { verifyRemoteMcpOAuth } from "./mcp-check.mjs";
 
@@ -48,28 +55,32 @@ export function formatHelp() {
     `${PACKAGE_NAME} v${PACKAGE_VERSION} — Official Pozoo MCP & Agent Skill Installer`,
     "",
     "Usage:",
-    "  pozoo setup [--clients codex,claude,cursor] [--skip-verify] [--force] [--json]",
-    "  pozoo prepare [--clients codex,claude,cursor] [--force] [--json]",
-    "  pozoo status [--clients codex,claude,cursor] [--skip-verify] [--json]",
-    "  pozoo uninstall [--clients codex,claude,cursor] [--json]",
+    "  pozoo setup [--product sourcing|growth|all] [--clients codex,claude,cursor] [--skip-verify] [--force] [--json]",
+    "  pozoo prepare [--product sourcing|growth|all] [--clients codex,claude,cursor] [--force] [--json]",
+    "  pozoo status [--product sourcing|growth|all] [--clients codex,claude,cursor] [--skip-verify] [--json]",
+    "  pozoo uninstall [--product sourcing|growth|all] [--clients codex,claude,cursor] [--json]",
     "",
-    "Remote MCP:",
-    `  Server:   ${POZOO_SERVER.serverName} (${POZOO_SERVER.registryId})`,
-    `  Endpoint: ${POZOO_SERVER.mcpUrl}`,
-    `  Auth:     OAuth 2.1 + PKCE (S256) with passwordless 6-digit Email OTP`,
+    "Products (strictly isolated remote MCP + dedicated Skill, coexist cleanly):",
+    `  sourcing  ${PRODUCTS.sourcing.serverName.padEnd(15)} ${PRODUCTS.sourcing.mcpUrl}`,
+    `  growth    ${PRODUCTS.growth.serverName.padEnd(15)} ${PRODUCTS.growth.mcpUrl}`,
+    `  all       ${PRODUCTS.all.serverName.padEnd(15)} ${PRODUCTS.all.mcpUrl}  (default)`,
+    "",
+    "Auth:",
+    "  Centralized OAuth 2.1 + PKCE (S256) with passwordless 6-digit Email OTP on https://pozhuai.com",
     "",
     "Examples:",
-    "  npx -y pozoo setup                         # Configure Codex, Claude Code & Cursor + install Skill",
-    "  npx -y pozoo setup --clients codex         # Configure Codex only",
-    "  npx -y pozoo status                        # Inspect local setup & live OAuth 2.1 endpoint health",
-    "  npx -y pozoo uninstall                     # Remove Pozoo MCP config & Skill cleanly",
+    "  npx -y pozoo setup --product sourcing      # Install isolated Buyer Factory Sourcing MCP & Skill",
+    "  npx -y pozoo setup --product growth        # Install isolated Export Growth MCP & Skill",
+    "  npx -y pozoo setup                         # Install unified Pozoo MCP & Skill",
+    "  npx -y pozoo status --product sourcing     # Check local config & live OAuth 2.1 health",
+    "  npx -y pozoo uninstall                     # Remove all Pozoo MCP configs & Skills cleanly",
     "",
   ].join("\n");
 }
 
 export async function runPozooCli(
   argv,
-  { home = homedir(), fetchImpl = globalThis.fetch, server = POZOO_SERVER } = {},
+  { home = homedir(), fetchImpl = globalThis.fetch, server = null } = {},
 ) {
   const { positionals, flags } = parseArgs(argv);
   const cmd = positionals[0] || "";
@@ -90,34 +101,38 @@ export async function runPozooCli(
 
   try {
     const clients = resolveClients(typeof flags.clients === "string" ? flags.clients : undefined);
+    const hasExplicitProduct = typeof flags.product === "string" && flags.product.trim().length > 0;
+    const activeServer = server || resolveProduct(hasExplicitProduct ? flags.product : undefined);
 
     if (cmd === "setup") {
       let verification = null;
       if (!flags["skip-verify"]) {
-        verification = await verifyRemoteMcpOAuth(server.mcpUrl, { fetchImpl });
+        verification = await verifyRemoteMcpOAuth(activeServer.mcpUrl, { fetchImpl });
       }
 
-      const configured = await configureClients({ clients, home, server });
+      const configured = await configureClients({ clients, home, server: activeServer });
       const skill = await installSkill({
         clients,
         home,
         force: Boolean(flags.force),
-        server,
+        server: activeServer,
       });
 
       const payload = {
         ok: true,
         command: "setup",
+        product: activeServer.id || "all",
+        serverName: activeServer.serverName,
         version: PACKAGE_VERSION,
-        registryId: server.registryId,
-        mcpUrl: server.mcpUrl,
+        registryId: activeServer.registryId,
+        mcpUrl: activeServer.mcpUrl,
         clients,
         verification,
         configured,
         skill,
         nextSteps: {
-          codex: server.loginHint,
-          claudeOrCursor: `Open Claude / Cursor and click Connect for "${server.serverName}" (${server.mcpUrl})`,
+          codex: activeServer.loginHint,
+          claudeOrCursor: `Open Claude / Cursor and click Connect for "${activeServer.serverName}" (${activeServer.mcpUrl})`,
         },
       };
 
@@ -125,17 +140,20 @@ export async function runPozooCli(
         return { exitCode: 0, text: JSON.stringify(payload, null, 2) };
       }
 
-      const lines = [`Pozoo v${PACKAGE_VERSION} configured for: ${clients.join(", ")}`, ""];
+      const lines = [
+        `${activeServer.title} v${PACKAGE_VERSION} configured for: ${clients.join(", ")}`,
+        "",
+      ];
       for (const c of configured) {
-        lines.push(`  [MCP]   ${c.client.padEnd(7)} -> ${c.path}`);
+        lines.push(`  [MCP]   ${c.client.padEnd(7)} -> ${c.server.name} (${c.server.url}) in ${c.path}`);
       }
-      lines.push(`  [Skill] ${skill.skill.padEnd(7)} -> ${skill.action} (v${skill.version || skill.installedVersion})`);
+      lines.push(`  [Skill] ${skill.skill.padEnd(14)} -> ${skill.action} (v${skill.version || skill.installedVersion})`);
       lines.push("", "Next step — sign in via OAuth 2.1 (6-digit Email OTP):");
       if (clients.includes("codex")) {
-        lines.push(`  • Codex: ${server.loginHint}`);
+        lines.push(`  • Codex: ${activeServer.loginHint}`);
       }
       if (clients.includes("claude") || clients.includes("cursor")) {
-        lines.push(`  • Claude / Cursor: reconnect "${server.serverName}" and approve in browser`);
+        lines.push(`  • Claude / Cursor: reconnect "${activeServer.serverName}" and approve in browser`);
       }
       return { exitCode: 0, text: lines.join("\n") };
     }
@@ -145,11 +163,12 @@ export async function runPozooCli(
         clients,
         home,
         force: Boolean(flags.force),
-        server,
+        server: activeServer,
       });
       const payload = {
         ok: true,
         command: "prepare",
+        product: activeServer.id || "all",
         version: PACKAGE_VERSION,
         clients,
         skill,
@@ -164,40 +183,65 @@ export async function runPozooCli(
     }
 
     if (cmd === "status") {
-      const clientConfigs = await inspectClientConfigs({ clients, home, server });
-      const installedSkill = await inspectInstalledSkill({ clients, home, server });
+      const clientConfigs = await inspectClientConfigs({ clients, home, server: activeServer });
+      const installedSkill = await inspectInstalledSkill({ clients, home, server: activeServer });
       let remote = null;
       if (!flags["skip-verify"]) {
         try {
-          remote = await verifyRemoteMcpOAuth(server.mcpUrl, { fetchImpl });
+          remote = await verifyRemoteMcpOAuth(activeServer.mcpUrl, { fetchImpl });
         } catch (err) {
           remote = {
-            mcpUrl: server.mcpUrl,
+            mcpUrl: activeServer.mcpUrl,
             ok: false,
             error: err instanceof Error ? err.message : String(err),
           };
         }
       }
 
+      const installedProducts = {};
+      if (!hasExplicitProduct && !server) {
+        for (const [pid, prod] of Object.entries(PRODUCTS)) {
+          const cfgs = await inspectClientConfigs({ clients, home, server: prod });
+          const sk = await inspectInstalledSkill({ clients, home, server: prod });
+          const anyConfigured = Object.values(cfgs).some((c) => c.configured);
+          const anySkill = Object.values(sk.clients).some((c) => c.installed);
+          if (anyConfigured || anySkill) {
+            installedProducts[pid] = {
+              serverName: prod.serverName,
+              mcpUrl: prod.mcpUrl,
+              clients: cfgs,
+              skill: sk,
+            };
+          }
+        }
+      }
+
       const payload = {
         ok: true,
         command: "status",
+        product: activeServer.id || "all",
+        serverName: activeServer.serverName,
         version: PACKAGE_VERSION,
-        registryId: server.registryId,
+        registryId: activeServer.registryId,
         clients: clientConfigs,
         skill: installedSkill,
+        ...(Object.keys(installedProducts).length > 0 ? { installedProducts } : {}),
         remote,
       };
       if (asJson) {
         return { exitCode: 0, text: JSON.stringify(payload, null, 2) };
       }
-      const lines = [`Pozoo v${PACKAGE_VERSION} Status (${server.registryId})`, ""];
+      const lines = [`${activeServer.title} v${PACKAGE_VERSION} Status (${activeServer.serverName} -> ${activeServer.mcpUrl})`, ""];
       for (const client of clients) {
         const st = clientConfigs[client];
         const skillInstalled = installedSkill.clients[client]?.installed;
         lines.push(
           `  ${client.padEnd(7)} MCP=${st.configured ? (st.matchesCurrent ? "configured" : `custom(${st.url})`) : "not-set"} | Skill=${skillInstalled ? "installed" : "not-set"}`,
         );
+      }
+      const siblingIds = Object.keys(installedProducts).filter((id) => id !== (activeServer.id || "all"));
+      if (siblingIds.length > 0) {
+        lines.push("", `  [Other Installed Products] ${siblingIds.join(", ")}`);
       }
       if (remote) {
         lines.push(
@@ -209,11 +253,26 @@ export async function runPozooCli(
     }
 
     if (cmd === "uninstall") {
-      const removedConfigs = await uninstallClientConfigs({ clients, home, server });
-      const removedSkill = await uninstallSkill({ clients, home, server });
+      // Without --product, remove all Pozoo-managed vertical & unified entries cleanly;
+      // with --product <id>, remove only that product without disturbing siblings.
+      const targetServers =
+        server || hasExplicitProduct ? [activeServer] : Object.values(PRODUCTS);
+      const removedConfigs = await uninstallClientConfigs({
+        clients,
+        home,
+        server: activeServer,
+        servers: targetServers,
+      });
+      const removedSkill = await uninstallSkill({
+        clients,
+        home,
+        server: activeServer,
+        servers: targetServers,
+      });
       const payload = {
         ok: true,
         command: "uninstall",
+        product: hasExplicitProduct ? activeServer.id : "all-installed",
         clients,
         removedConfigs,
         removedSkill,
@@ -221,9 +280,10 @@ export async function runPozooCli(
       if (asJson) {
         return { exitCode: 0, text: JSON.stringify(payload, null, 2) };
       }
+      const label = hasExplicitProduct ? activeServer.title : "all Pozoo";
       return {
         exitCode: 0,
-        text: `Removed Pozoo MCP config and Skill from: ${clients.join(", ")}`,
+        text: `Removed ${label} MCP config and Skill from: ${clients.join(", ")}`,
       };
     }
 
@@ -241,3 +301,5 @@ export async function runPozooCli(
     };
   }
 }
+
+export { POZOO_SERVER };

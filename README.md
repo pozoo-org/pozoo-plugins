@@ -1,71 +1,74 @@
 # Pozoo (`pozoo`)
 
-**Official MCP installer, Agent Skill, and Official MCP Registry distribution for Pozoo — a dual-sided AI global trade and factory sourcing platform.**
+**Official MCP installer, per-product Agent Skills, and Official MCP Registry distribution for Pozoo.**
 
-> [中文文档](./README.zh.md) · [Official MCP Registry (`io.github.pozoo-org/pozoo`)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pozoo-org%2Fpozoo/versions/latest) · [Integration Guide](https://pozhuai.com/integrations/) · [Live Endpoint](https://pozhuai.com/mcp)
+> [中文文档](./README.zh.md) · [Official MCP Registry (`io.github.pozoo-org/pozoo`)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pozoo-org%2Fpozoo/versions/latest) · [Buyer Sourcing](https://sourcing.pozhuai.com/mcp-setup) · [Export Growth](https://pozhuai.com/integrations/)
 
-- **One brand, one endpoint**: Unified Streamable HTTP MCP at `https://pozhuai.com/mcp` (`io.github.pozoo-org/pozoo`).
-- **Unified passwordless OAuth 2.1 + PKCE (`S256`)**: Sign in on `https://pozhuai.com/v1/oauth/authorize` with a 6-digit Email OTP — no passwords, no API keys to copy.
-- **Progressive 3-namespace toolset**: `pozoo_core_*` (4 account/profile/perspective/geo tools, 0 credits), `pozoo_buyer_*` (6 factory sourcing tools, free forever), and `pozoo_seller_*` (9 overseas buyer, creator, customs & outreach tools) — switch perspectives anytime in chat.
+- **One package, isolated product surfaces**: Install only the capability you need — `sourcing` (audited OEM/ODM factory matching), `growth` (overseas B2B buyer, creator & customs discovery), or `all` (unified dual-sided workspace). Multiple products coexist cleanly on the same machine.
+- **Centralized passwordless OAuth 2.1 + PKCE (`S256`)**: Sign in once with a 6-digit Email OTP on `https://pozhuai.com/v1/oauth/authorize` — no passwords, no API keys to copy.
+- **Dedicated Agent Skills**: Each product ships its own clean, zero-crosstalk `SKILL.md` (`pozoo-sourcing`, `pozoo-growth`, or `pozoo`).
+
+---
+
+## Products & Endpoints
+
+| Product Flag | MCP Server Name | Remote Endpoint | Skill Name | Best For |
+|---|---|---|---|---|
+| `--product sourcing` | `pozoo-sourcing` | `https://sourcing.pozhuai.com/mcp` | `pozoo-sourcing` | Overseas buyers sourcing audited OEM/ODM factories (always free) |
+| `--product growth` | `pozoo-growth` | `https://pozhuai.com/mcp/growth` | `pozoo-growth` | Export teams finding overseas B2B buyers, creators, customs importers & outreach |
+| `--product all` *(default)* | `pozoo` | `https://pozhuai.com/mcp` | `pozoo` | Unified dual-sided workspace |
 
 ---
 
 ## Quick Start
 
-### Option 1: Copy One Prompt into Any AI (Recommended)
-
-Paste this directly into Codex, Claude Code, Cursor, or any AI agent:
-
-```text
-Connect me to the official Pozoo MCP — a dual-sided AI platform for global B2B trade and factory sourcing (free OEM/ODM factory matching for buyers, plus overseas buyer, creator, and customs discovery for sellers).
-Run `npx -y pozoo setup` in my current environment to install the MCP and Skill (or add the remote MCP URL `https://pozhuai.com/mcp` directly if no shell is available), then start the OAuth sign-in flow (for example `codex mcp login pozoo` in Codex) so I can verify with my email.
-Once authorized, briefly tell me what you can help me with.
-```
-
-### Option 2: One-Line CLI Installer (Codex / Claude Code / Cursor)
+### Option 1: One-Line CLI Installer (Codex / Claude Code / Cursor)
 
 ```bash
-# Configure MCP + install the official `pozoo` Skill across Codex, Claude Code, and Cursor
+# Install isolated Buyer Factory Sourcing MCP & Skill
+npx -y pozoo setup --product sourcing
+
+# Install isolated Export Growth MCP & Skill
+npx -y pozoo setup --product growth
+
+# Or install the unified dual-sided Pozoo MCP & Skill
 npx -y pozoo setup
 
-# Or target a specific client
-npx -y pozoo setup --clients codex
+# Target a specific client
+npx -y pozoo setup --product sourcing --clients codex
 
 # Check local setup & live OAuth 2.1 endpoint health
-npx -y pozoo status
+npx -y pozoo status --product sourcing
 
-# Cleanly remove Pozoo MCP config & Skill
+# Remove a single product, or omit --product to remove all Pozoo configs & Skills
+npx -y pozoo uninstall --product sourcing
 npx -y pozoo uninstall
 ```
 
-Then sign in via OAuth 2.1 in your client (for example `codex mcp login pozoo` or clicking **Connect** in Claude / Cursor).
+Then sign in via OAuth 2.1 in your client (for example `codex mcp login pozoo-sourcing`, `codex mcp login pozoo-growth`, or clicking **Connect** in Claude / Cursor).
 
-### Option 3: Native Remote MCP Configuration
+### Option 2: Native Remote MCP Configuration
 
-**Claude Code**
+**Buyer Sourcing (`https://sourcing.pozhuai.com/mcp`)**
 
 ```bash
-claude mcp add --transport http pozoo https://pozhuai.com/mcp
+# Claude Code
+claude mcp add --transport http pozoo-sourcing https://sourcing.pozhuai.com/mcp
+```
+
+**Export Growth (`https://pozhuai.com/mcp/growth`)**
+
+```bash
+# Claude Code
+claude mcp add --transport http pozoo-growth https://pozhuai.com/mcp/growth
 ```
 
 **Codex (`~/.codex/config.toml`)**
 
 ```toml
-[mcp_servers.pozoo]
-url = "https://pozhuai.com/mcp"
+[mcp_servers.pozoo-sourcing]
+url = "https://sourcing.pozhuai.com/mcp"
 enabled = true
-```
-
-**Cursor / Claude Desktop (`mcp.json`)**
-
-```json
-{
-  "mcpServers": {
-    "pozoo": {
-      "url": "https://pozhuai.com/mcp"
-    }
-  }
-}
 ```
 
 ---
@@ -75,10 +78,10 @@ enabled = true
 | Path | Purpose |
 |---|---|
 | [`bin/pozoo.mjs`](./bin/pozoo.mjs) · [`src/`](./src/constants.mjs) | Zero-dependency Node 20+ ESM installer (`setup` / `prepare` / `status` / `uninstall`) |
-| [`skills/pozoo/SKILL.md`](./skills/pozoo/SKILL.md) | Official portable `pozoo` Agent Skill |
+| [`skills/sourcing/SKILL.md`](./skills/sourcing/SKILL.md) | Dedicated buyer OEM/ODM factory sourcing Skill (`pozoo-sourcing`) |
+| [`skills/growth/SKILL.md`](./skills/growth/SKILL.md) | Dedicated export growth & customs/creator Skill (`pozoo-growth`) |
+| [`skills/pozoo/SKILL.md`](./skills/pozoo/SKILL.md) | Unified dual-sided Pozoo Skill (`pozoo`) |
 | [`mcp-registry/server.json`](./mcp-registry/server.json) | Official MCP Registry `2025-12-11` manifest (`io.github.pozoo-org/pozoo`) |
-| [`.github/workflows/publish-mcp-registry.yml`](./.github/workflows/publish-mcp-registry.yml) | Zero-secret GitHub OIDC publisher for Official MCP Registry |
-| [`.github/workflows/publish-npm.yml`](./.github/workflows/publish-npm.yml) | Zero-secret npm OIDC Trusted Publishing workflow |
 
 ## Validation & Tests
 

@@ -87,9 +87,20 @@ async function copyDirAtomic(srcDir, destDir) {
   }
 }
 
+function getRecordedSkillEntry(manifest, skillName) {
+  if (manifest.skills && typeof manifest.skills === "object" && manifest.skills[skillName]) {
+    return manifest.skills[skillName];
+  }
+  if (manifest.skill && typeof manifest.skill === "object" && manifest.skill.name === skillName) {
+    return manifest.skill;
+  }
+  return null;
+}
+
 /**
- * Installs the single unified `pozoo` Skill into target AI clients with
- * SHA-256 verification, semver downgrade protection, and legacy skill cleanup.
+ * Installs a product-scoped Pozoo Skill (`pozoo-sourcing`, `pozoo-growth`, or `pozoo`)
+ * into target AI clients with SHA-256 verification, per-skill semver downgrade guard,
+ * and coexistence safety (never deletes sibling product skills).
  */
 export async function installSkill({
   clients,
@@ -99,14 +110,16 @@ export async function installSkill({
   server = POZOO_SERVER,
 }) {
   const manifest = await readManifest(home);
-  const srcDir = path.join(REPO_ROOT, "skills", server.skillName);
+  const sourceFolder = server.skillSourceDir || server.skillName;
+  const srcDir = path.join(REPO_ROOT, "skills", sourceFolder);
   await fs.access(path.join(srcDir, "SKILL.md"));
   const checksum = await computeDirectoryChecksum(srcDir);
 
-  const prev = manifest.skill && typeof manifest.skill === "object" ? manifest.skill : null;
+  const prev = getRecordedSkillEntry(manifest, server.skillName);
   if (!force && prev && prev.version && compareSemver(version, prev.version) < 0) {
     return {
       skill: server.skillName,
+      product: server.id || "all",
       action: "skipped_downgrade",
       installedVersion: prev.version,
       requestedVersion: version,
@@ -123,7 +136,6 @@ export async function installSkill({
     const root = getSkillInstallRoot(client, home);
     const destDir = path.join(root, server.skillName);
 
-    // Clean up legacy split skill directories if present.
     for (const legacyName of server.legacySkillNames || []) {
       const legacyDir = path.join(root, legacyName);
       try {
@@ -151,20 +163,37 @@ export async function installSkill({
     }
   }
 
+  const nextSkills =
+    manifest.skills && typeof manifest.skills === "object" ? { ...manifest.skills } : {};
+  if (manifest.skill && typeof manifest.skill === "object" && manifest.skill.name && !nextSkills[manifest.skill.name]) {
+    nextSkills[manifest.skill.name] = manifest.skill;
+  }
+
+  const mergedTargetsMap = new Map(
+    ((prev && Array.isArray(prev.targets) ? prev.targets : []) || []).map((t) => [t.client, t]),
+  );
+  for (const t of targets) {
+    mergedTargetsMap.set(t.client, { client: t.client, path: t.path });
+  }
+
+  nextSkills[server.skillName] = {
+    name: server.skillName,
+    product: server.id || "all",
+    version,
+    checksum,
+    targets: [...mergedTargetsMap.values()],
+  };
+
   const nextManifest = {
     version,
-    skill: {
-      name: server.skillName,
-      version,
-      checksum,
-      targets: targets.map((t) => ({ client: t.client, path: t.path })),
-    },
+    skills: nextSkills,
     updatedAt: new Date().toISOString(),
   };
   await writeManifest(home, nextManifest);
 
   return {
     skill: server.skillName,
+    product: server.id || "all",
     action: allPresentAndMatching ? "up_to_date" : "installed",
     version,
     checksum,
@@ -173,9 +202,11 @@ export async function installSkill({
   };
 }
 
-export async function uninstallSkill({ clients, home = homedir(), server = POZOO_SERVER }) {
+export async function uninstallSkill({ clients, home = homedir(), server = POZOO_SERVER, servers = null }) {
   const manifest = await readManifest(home);
-  const allSkillNames = [server.skillName, ...(server.legacySkillNames || [])];
+  const targetServers = Array.isArray(servers) && servers.length > 0 ? servers : [server];
+  const primaryNames = new Set(targetServers.map((s) => s.skillName));
+  const allSkillNames = [...new Set(targetServers.flatMap((s) => [s.skillName, ...(s.legacySkillNames || [])]))];
   const targets = [];
 
   for (const client of clients) {
@@ -187,29 +218,52 @@ export async function uninstallSkill({ clients, home = homedir(), server = POZOO
         await fs.rm(destDir, { recursive: true, force: true });
         targets.push({ client, skill: name, path: destDir, removed: true });
       } catch {
-        if (name === server.skillName) {
+        if (primaryNames.has(name)) {
           targets.push({ client, skill: name, path: destDir, removed: false });
         }
       }
     }
   }
 
-  if (manifest.skill && Array.isArray(manifest.skill.targets)) {
+  let manifestChanged = false;
+  if (manifest.skills && typeof manifest.skills === "object") {
+    for (const name of allSkillNames) {
+      const entry = manifest.skills[name];
+      if (entry && Array.isArray(entry.targets)) {
+        const remaining = entry.targets.filter((t) => !clients.includes(t.client));
+        if (remaining.length === 0) {
+          delete manifest.skills[name];
+        } else {
+          entry.targets = remaining;
+        }
+        manifestChanged = true;
+      }
+    }
+  }
+  if (manifest.skill && allSkillNames.includes(manifest.skill.name) && Array.isArray(manifest.skill.targets)) {
     const remaining = manifest.skill.targets.filter((t) => !clients.includes(t.client));
     if (remaining.length === 0) {
       delete manifest.skill;
     } else {
       manifest.skill.targets = remaining;
     }
+    manifestChanged = true;
+  }
+
+  if (manifestChanged) {
     manifest.updatedAt = new Date().toISOString();
     await writeManifest(home, manifest);
   }
 
-  return { skill: server.skillName, targets };
+  return {
+    skill: targetServers.length === 1 ? targetServers[0].skillName : [...primaryNames],
+    targets,
+  };
 }
 
 export async function inspectInstalledSkill({ clients, home = homedir(), server = POZOO_SERVER }) {
   const manifest = await readManifest(home);
+  const recorded = getRecordedSkillEntry(manifest, server.skillName);
   const clientStates = {};
 
   for (const client of clients) {
@@ -239,7 +293,8 @@ export async function inspectInstalledSkill({ clients, home = homedir(), server 
 
   return {
     skill: server.skillName,
-    recordedVersion: manifest.skill?.version || null,
+    product: server.id || "all",
+    recordedVersion: recorded?.version || null,
     clients: clientStates,
   };
 }

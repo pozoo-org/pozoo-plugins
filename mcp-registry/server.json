@@ -3,7 +3,7 @@
   "name": "io.github.pozoo-org/pozoo",
   "title": "Pozoo",
   "description": "Dual-sided B2B trade MCP: free OEM/ODM factory sourcing plus overseas buyer & creator discovery.",
-  "version": "1.4.3",
+  "version": "1.5.0",
   "websiteUrl": "https://pozhuai.com/integrations/",
   "repository": {
     "url": "https://github.com/pozoo-org/pozoo-plugins",
