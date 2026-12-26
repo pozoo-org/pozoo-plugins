@@ -2,7 +2,7 @@
 name: pozoo
 description: Global B2B factory sourcing & supplier matching via the official Pozoo MCP (https://sourcing.pozhuai.com/mcp, registry io.github.pozoo-org/pozoo). Use whenever the user wants to find, vet, or compare OEM/ODM manufacturers, request FOB quotes, track existing sourcing cases, or obtain direct factory emails and WhatsApp contacts (找工厂 / 海外采购 / 寻源 / 查寻源进度 / OEM ODM 报价).
 metadata:
-  version: "1.4.0"
+  version: "1.4.1"
   registry_id: "io.github.pozoo-org/pozoo"
   mcp_endpoint: "https://sourcing.pozhuai.com/mcp"
 ---
