@@ -37,6 +37,9 @@ npx -y pozoo setup
 # Target a specific client
 npx -y pozoo setup --product sourcing --clients codex
 
+# Stream live buyer sourcing updates / factory shortlists as NDJSON (zero-polling SSE)
+npx -y pozoo watch <case_id> --since-seq 1 --max-events 1
+
 # Check local setup & live OAuth 2.1 endpoint health
 npx -y pozoo status --product sourcing
 
@@ -77,7 +80,7 @@ enabled = true
 
 | Path | Purpose |
 |---|---|
-| [`bin/pozoo.mjs`](./bin/pozoo.mjs) · [`src/`](./src/constants.mjs) | Zero-dependency Node 20+ ESM installer (`setup` / `prepare` / `status` / `uninstall`) |
+| [`bin/pozoo.mjs`](./bin/pozoo.mjs) · [`src/`](./src/constants.mjs) | Zero-dependency Node 20+ ESM CLI (`setup` / `prepare` / `status` / `watch` / `uninstall`) |
 | [`skills/sourcing/SKILL.md`](./skills/sourcing/SKILL.md) | Dedicated buyer OEM/ODM factory sourcing Skill (`pozoo-sourcing`) |
 | [`skills/growth/SKILL.md`](./skills/growth/SKILL.md) | Dedicated export growth & customs/creator Skill (`pozoo-growth`) |
 | [`skills/pozoo/SKILL.md`](./skills/pozoo/SKILL.md) | Unified dual-sided Pozoo Skill (`pozoo`) |

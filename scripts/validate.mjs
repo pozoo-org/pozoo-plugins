@@ -87,6 +87,7 @@ assert.ok(constantsSource.includes(EXPECTED_SOURCING_MCP_URL), "src/constants.mj
 assert.ok(constantsSource.includes(EXPECTED_GROWTH_MCP_URL), "src/constants.mjs must include growth MCP URL");
 assert.ok(constantsSource.includes(EXPECTED_REGISTRY_ID), "src/constants.mjs must record Official MCP Registry ID");
 await fs.access(path.join(ROOT, "bin", "pozoo.mjs"));
+await fs.access(path.join(ROOT, "src", "watch.mjs"));
 
 const serverJson = JSON.parse(
   await fs.readFile(path.join(ROOT, "mcp-registry", "server.json"), "utf8"),
@@ -154,6 +155,7 @@ await checkSkill(
     "pozoo_buyer_open_case",
     "pozoo_buyer_get_suppliers",
     "pozoo://sourcing-intake-guide",
+    "pozoo watch",
   ],
   [
     "pozoo_seller_",

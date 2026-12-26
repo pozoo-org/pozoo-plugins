@@ -2,7 +2,7 @@
 name: pozoo-growth
 description: AI export growth & overseas customer discovery via the official Pozoo Growth MCP (https://pozhuai.com/mcp/growth). Discover verified overseas B2B buyers and decision-maker emails, run 6-platform creator research (TikTok/Instagram/YouTube/Reddit/Threads/Twitch), query global customs importers and bills of lading, and manage own-mailbox 1-to-1 outreach (外贸获客 / 开发海外客户 / 查海关数据 / 找海外达人 / 找决策人邮箱).
 metadata:
-  version: "1.5.0"
+  version: "1.6.0"
   product: "growth"
   registry_id: "io.github.pozoo-org/pozoo"
   mcp_endpoint: "https://pozhuai.com/mcp/growth"

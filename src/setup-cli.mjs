@@ -11,6 +11,7 @@ import {
 } from "./constants.mjs";
 import { inspectInstalledSkill, installSkill, uninstallSkill } from "./install-skill.mjs";
 import { verifyRemoteMcpOAuth } from "./mcp-check.mjs";
+import { formatPrettyEvent, watchSourcingCase } from "./watch.mjs";
 
 function parseArgs(argv) {
   const positionals = [];
@@ -25,6 +26,11 @@ function parseArgs(argv) {
       token === "--json" ||
       token === "--skip-verify" ||
       token === "--force" ||
+      token === "--follow" ||
+      token === "-f" ||
+      token === "--pretty" ||
+      token === "--quiet" ||
+      token === "-q" ||
       token === "-h" ||
       token === "--help" ||
       token === "-v" ||
@@ -58,6 +64,7 @@ export function formatHelp() {
     "  pozoo setup [--product sourcing|growth|all] [--clients codex,claude,cursor] [--skip-verify] [--force] [--json]",
     "  pozoo prepare [--product sourcing|growth|all] [--clients codex,claude,cursor] [--force] [--json]",
     "  pozoo status [--product sourcing|growth|all] [--clients codex,claude,cursor] [--skip-verify] [--json]",
+    "  pozoo watch <case_id> [--since-seq N] [--max-events N | --follow] [--timeout SEC] [--role specialist|all] [--pretty] [--quiet]",
     "  pozoo uninstall [--product sourcing|growth|all] [--clients codex,claude,cursor] [--json]",
     "",
     "Products (strictly isolated remote MCP + dedicated Skill, coexist cleanly):",
@@ -69,18 +76,28 @@ export function formatHelp() {
     "  Centralized OAuth 2.1 + PKCE (S256) with passwordless 6-digit Email OTP on https://pozhuai.com",
     "",
     "Examples:",
-    "  npx -y pozoo setup --product sourcing      # Install isolated Buyer Factory Sourcing MCP & Skill",
-    "  npx -y pozoo setup --product growth        # Install isolated Export Growth MCP & Skill",
-    "  npx -y pozoo setup                         # Install unified Pozoo MCP & Skill",
-    "  npx -y pozoo status --product sourcing     # Check local config & live OAuth 2.1 health",
-    "  npx -y pozoo uninstall                     # Remove all Pozoo MCP configs & Skills cleanly",
+    "  npx -y pozoo setup --product sourcing                        # Install isolated Buyer Factory Sourcing MCP & Skill",
+    "  npx -y pozoo setup --product growth                          # Install isolated Export Growth MCP & Skill",
+    "  npx -y pozoo setup                                           # Install unified Pozoo MCP & Skill",
+    "  npx -y pozoo watch case_xxx --since-seq 1 --max-events 1     # Stream live sourcing replies/shortlists as NDJSON",
+    "  npx -y pozoo status --product sourcing                       # Check local config & live OAuth 2.1 health",
+    "  npx -y pozoo uninstall                                       # Remove all Pozoo MCP configs & Skills cleanly",
     "",
   ].join("\n");
 }
 
 export async function runPozooCli(
   argv,
-  { home = homedir(), fetchImpl = globalThis.fetch, server = null } = {},
+  {
+    home = homedir(),
+    fetchImpl = globalThis.fetch,
+    server = null,
+    writeStdout = null,
+    writeStderr = null,
+    signal = undefined,
+    retryDelaysMs = undefined,
+    serverChunkSec = undefined,
+  } = {},
 ) {
   const { positionals, flags } = parseArgs(argv);
   const cmd = positionals[0] || "";
@@ -100,6 +117,58 @@ export async function runPozooCli(
   }
 
   try {
+    if (cmd === "watch") {
+      const caseId = positionals[1] || "";
+      if (!caseId) {
+        return {
+          exitCode: 1,
+          text: asJson
+            ? JSON.stringify({ ok: false, error: "case_id required: pozoo watch <case_id>" }, null, 2)
+            : "Error: case_id required.\n\nUsage: pozoo watch <case_id> [--since-seq N] [--max-events 1 | --follow] [--timeout 1800]",
+        };
+      }
+      const follow = Boolean(flags.follow || flags.f);
+      const pretty = Boolean(flags.pretty);
+      const quiet = Boolean(flags.quiet || flags.q);
+      const sinceSeq = flags["since-seq"] !== undefined ? Number(flags["since-seq"]) : 0;
+      const maxEvents =
+        flags["max-events"] !== undefined ? Number(flags["max-events"]) : follow ? 0 : 1;
+      const timeoutSec = flags.timeout !== undefined ? Number(flags.timeout) : 1800;
+      const role = typeof flags.role === "string" ? flags.role : "specialist";
+      const baseUrl = typeof flags["base-url"] === "string" ? flags["base-url"] : undefined;
+
+      const bufferedOut = [];
+      const emitLine = (line) => {
+        if (writeStdout) {
+          writeStdout(line);
+        } else {
+          bufferedOut.push(line);
+        }
+      };
+
+      await watchSourcingCase({
+        caseId,
+        sinceSeq,
+        maxEvents,
+        timeoutSec,
+        role,
+        baseUrl,
+        fetchImpl,
+        signal,
+        retryDelaysMs,
+        serverChunkSec,
+        onEvent: (event) => {
+          emitLine(pretty ? formatPrettyEvent(event) : JSON.stringify(event));
+        },
+        onStatus: (line) => {
+          if (!quiet && writeStderr) {
+            writeStderr(line);
+          }
+        },
+      });
+      return { exitCode: 0, text: bufferedOut.join("\n") };
+    }
+
     const clients = resolveClients(typeof flags.clients === "string" ? flags.clients : undefined);
     const hasExplicitProduct = typeof flags.product === "string" && flags.product.trim().length > 0;
     const activeServer = server || resolveProduct(hasExplicitProduct ? flags.product : undefined);

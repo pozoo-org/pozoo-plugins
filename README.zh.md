@@ -37,6 +37,9 @@ npx -y pozoo setup
 # 仅安装到指定客户端
 npx -y pozoo setup --product growth --clients codex
 
+# 实时监听买方寻源回复与工厂推荐清单（零轮询 SSE → NDJSON）
+npx -y pozoo watch <case_id> --since-seq 1 --max-events 1
+
 # 查看本地配置与远端 OAuth 2.1 健康状态
 npx -y pozoo status --product growth
 
@@ -77,7 +80,7 @@ enabled = true
 
 | 路径 | 用途 |
 |---|---|
-| [`bin/pozoo.mjs`](./bin/pozoo.mjs) · [`src/`](./src/constants.mjs) | 零外部依赖 Node 20+ ESM 安装器（`setup` / `prepare` / `status` / `uninstall`） |
+| [`bin/pozoo.mjs`](./bin/pozoo.mjs) · [`src/`](./src/constants.mjs) | 零外部依赖 Node 20+ ESM 命令行工具（`setup` / `prepare` / `status` / `watch` / `uninstall`） |
 | [`skills/sourcing/SKILL.md`](./skills/sourcing/SKILL.md) | 海外买方 OEM/ODM 工厂寻源独立 Skill（`pozoo-sourcing`） |
 | [`skills/growth/SKILL.md`](./skills/growth/SKILL.md) | 外贸出海获客/达人/海关独立 Skill（`pozoo-growth`） |
 | [`skills/pozoo/SKILL.md`](./skills/pozoo/SKILL.md) | 双端统一入口 Skill（`pozoo`） |

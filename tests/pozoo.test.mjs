@@ -230,3 +230,191 @@ test("default pozoo setup (without --product) remains backward compatible", asyn
     await fs.rm(tmpHome, { recursive: true, force: true });
   }
 });
+
+test("pozoo watch consumes SSE stream, reconnects with updated since_seq/Last-Event-ID, and handles errors cleanly", async () => {
+  const caseId = "case_0123456789abcdefghij1234";
+  let hits = 0;
+  const seenRequests = [];
+
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    if (url.pathname === `/v1/sourcing/track/${caseId}/stream`) {
+      hits += 1;
+      seenRequests.push({
+        sinceSeq: url.searchParams.get("since_seq"),
+        maxEvents: url.searchParams.get("max_events"),
+        role: url.searchParams.get("role"),
+        lastEventId: req.headers["last-event-id"] || "",
+      });
+
+      // Hit 1: server sends ready + clean chunk timeout (no events yet) -> client must reconnect seamlessly
+      if (hits === 1) {
+        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+        res.write(`event: ready\ndata: ${JSON.stringify({ event: "ready", case_id: caseId, last_seq: 1 })}\n\n`);
+        res.write(": ping\n\n");
+        res.write(`event: done\ndata: ${JSON.stringify({ event: "done", reason: "timeout", case_id: caseId, last_seq: 1, delivered: 0 })}\n\n`);
+        res.end();
+        return;
+      }
+
+      // Hit 2: transient 503 -> client backs off briefly and retries
+      if (hits === 2) {
+        res.writeHead(503, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: { code: "temporarily_unavailable" } }));
+        return;
+      }
+
+      // Hit 3: deliver specialist_reply split across TCP chunks, then shortlist_published
+      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+      res.write(`event: ready\ndata: ${JSON.stringify({ event: "ready", case_id: caseId, last_seq: 1 })}\n\n`);
+      const ev1 = JSON.stringify({
+        event: "specialist_reply",
+        case_id: caseId,
+        seq: 2,
+        status: "clarifying",
+        message: { seq: 2, sender_role: "specialist", content: "Do you need CE or UL certification?" },
+        action_hint: "Draft a concise reply for the buyer.",
+      });
+      // Deliberately split JSON frame across two writes to test incremental chunk reassembly
+      const splitAt = Math.floor(ev1.length / 2);
+      res.write(`id: 2\nevent: specialist_reply\ndata: ${ev1.slice(0, splitAt)}`);
+      setTimeout(() => {
+        res.write(`${ev1.slice(splitAt)}\n\n`);
+        res.write(
+          `id: 3\nevent: shortlist_published\ndata: ${JSON.stringify({
+            event: "shortlist_published",
+            case_id: caseId,
+            seq: 3,
+            status: "shortlist_ready",
+            published_supplier_count: 1,
+            suppliers: [{ company_name: "Shenzhen Nova Tech", moq: "300 pcs", whatsapp_url: "https://wa.me/8613800138000" }],
+          })}\n\n`,
+        );
+        res.write(`event: done\ndata: ${JSON.stringify({ event: "done", reason: "max_events", case_id: caseId, last_seq: 3, delivered: 2 })}\n\n`);
+        res.end();
+      }, 20);
+      return;
+    }
+
+    res.writeHead(404, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: { code: "case_not_found", message: "case not found" } }));
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const outLines = [];
+    const errLines = [];
+    const res = await runPozooCli(
+      ["watch", caseId, "--since-seq", "1", "--max-events", "2", "--base-url", baseUrl],
+      {
+        writeStdout: (line) => outLines.push(line),
+        writeStderr: (line) => errLines.push(line),
+        retryDelaysMs: [15, 30],
+      },
+    );
+    assert.equal(res.exitCode, 0);
+    assert.equal(res.text, "");
+    assert.equal(outLines.length, 2);
+    const parsed = outLines.map((l) => JSON.parse(l));
+    assert.equal(parsed[0].event, "specialist_reply");
+    assert.equal(parsed[0].seq, 2);
+    assert.equal(parsed[1].event, "shortlist_published");
+    assert.equal(parsed[1].suppliers[0].company_name, "Shenzhen Nova Tech");
+    assert.ok(errLines.some((l) => l.startsWith("[pozoo-watch] listening case=")));
+    assert.ok(errLines.some((l) => l.includes("reconnecting")));
+    assert.equal(seenRequests.length, 3);
+    assert.equal(seenRequests[0].sinceSeq, "1");
+    assert.equal(seenRequests[2].lastEventId, "1");
+
+    // 404 case_id fails immediately with exitCode 1
+    const notFound = await runPozooCli(
+      ["watch", "case_missing12345678901234", "--base-url", baseUrl],
+      { retryDelaysMs: [10] },
+    );
+    assert.equal(notFound.exitCode, 1);
+    assert.match(notFound.text, /404|not found/i);
+
+    // Invalid case_id rejected client-side
+    const invalid = await runPozooCli(["watch", "bad-id", "--base-url", baseUrl]);
+    assert.equal(invalid.exitCode, 1);
+    assert.match(invalid.text, /Invalid case_id/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("pozoo watch emits clean timeout NDJSON on --timeout and formats --pretty output", async () => {
+  const caseId = "case_9876543210abcdefghij5678";
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    if (url.pathname === `/v1/sourcing/track/${caseId}/stream`) {
+      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+      res.write(`event: ready\ndata: ${JSON.stringify({ event: "ready", case_id: caseId, last_seq: 1 })}\n\n`);
+      if (url.searchParams.get("since_seq") === "0") {
+        res.write(
+          `id: 2\nevent: shortlist_published\ndata: ${JSON.stringify({
+            event: "shortlist_published",
+            case_id: caseId,
+            seq: 2,
+            status: "shortlist_ready",
+            message: { content: "Shortlist ready for review." },
+            suppliers: [{ company_name: "Ningbo Precision Works", moq: "500 pcs", fob_price_range: "$3.50-$4.10", whatsapp_url: "https://wa.me/8613900001111" }],
+            action_hint: "Present factories to buyer.",
+          })}\n\n`,
+        );
+        res.write(`event: done\ndata: ${JSON.stringify({ event: "done", reason: "max_events", case_id: caseId, last_seq: 2, delivered: 1 })}\n\n`);
+        res.end();
+        return;
+      }
+      setTimeout(() => {
+        res.write(`event: done\ndata: ${JSON.stringify({ event: "done", reason: "timeout", case_id: caseId, last_seq: 2, delivered: 0 })}\n\n`);
+        res.end();
+      }, 250);
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const prettyRes = await runPozooCli([
+      "watch",
+      caseId,
+      "--since-seq",
+      "0",
+      "--max-events",
+      "1",
+      "--pretty",
+      "--base-url",
+      baseUrl,
+    ]);
+    assert.equal(prettyRes.exitCode, 0);
+    assert.match(prettyRes.text, /\[shortlist_published #2 \[shortlist_ready\]\]/);
+    assert.match(prettyRes.text, /Ningbo Precision Works/);
+    assert.match(prettyRes.text, /https:\/\/wa\.me\/8613900001111/);
+
+    const timeoutOut = [];
+    const timeoutRes = await runPozooCli(
+      ["watch", caseId, "--since-seq", "2", "--max-events", "1", "--timeout", "0.2", "--base-url", baseUrl],
+      {
+        writeStdout: (line) => timeoutOut.push(line),
+        serverChunkSec: 1,
+      },
+    );
+    assert.equal(timeoutRes.exitCode, 0);
+    assert.equal(timeoutOut.length, 1);
+    const parsedTimeout = JSON.parse(timeoutOut[0]);
+    assert.equal(parsedTimeout.event, "timeout");
+    assert.equal(parsedTimeout.case_id, caseId);
+    assert.equal(parsedTimeout.last_seq, 2);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
