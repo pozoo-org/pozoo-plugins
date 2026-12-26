@@ -1,17 +1,17 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.pozoo-org/pozoo-growth",
-  "title": "Pozoo B2B Growth & Customs",
-  "description": "Discover verified overseas B2B buyers, 6-platform creators, and global customs trade records.",
-  "version": "1.4.0",
-  "websiteUrl": "https://pozhuai.com/integrations/",
+  "name": "io.github.pozoo-org/pozoo",
+  "title": "Pozoo",
+  "description": "Match overseas B2B buyers with audited OEM/ODM factories, FOB quotes, and direct WhatsApp contacts.",
+  "version": "0.4.0",
+  "websiteUrl": "https://sourcing.pozhuai.com/mcp-setup",
   "repository": {
     "url": "https://github.com/pozoo-org/pozoo-plugins",
     "source": "github"
   },
   "icons": [
     {
-      "src": "https://pozhuai.com/favicon.svg",
+      "src": "https://sourcing.pozhuai.com/favicon.svg",
       "mimeType": "image/svg+xml",
       "sizes": ["any"]
     }
@@ -19,7 +19,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://api.pozhuai.com/mcp"
+      "url": "https://sourcing.pozhuai.com/mcp"
     }
   ]
 }

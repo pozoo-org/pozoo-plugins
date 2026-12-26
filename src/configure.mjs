@@ -2,6 +2,8 @@ import fs from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
+import { POZOO_SERVER } from "./constants.mjs";
+
 const CODEX_BEGIN = "# BEGIN pozoo managed MCP";
 const CODEX_END = "# END pozoo managed MCP";
 
@@ -50,13 +52,8 @@ function stripCodexManagedBlock(raw) {
   return raw.replace(pattern, "\n").replace(/\n{3,}/g, "\n\n").trimEnd();
 }
 
-function renderCodexManagedBlock(entriesMap) {
-  if (entriesMap.size === 0) return "";
-  const blocks = [];
-  for (const [serverName, url] of entriesMap.entries()) {
-    blocks.push(`[mcp_servers.${serverName}]\nurl = "${url}"\nenabled = true`);
-  }
-  return `${CODEX_BEGIN}\n${blocks.join("\n\n")}\n${CODEX_END}\n`;
+function renderCodexManagedBlock(server) {
+  return `${CODEX_BEGIN}\n[mcp_servers.${server.serverName}]\nurl = "${server.mcpUrl}"\nenabled = true\n${CODEX_END}\n`;
 }
 
 async function readJsonSafe(filePath) {
@@ -70,7 +67,11 @@ async function readJsonSafe(filePath) {
   }
 }
 
-export async function configureClients({ profiles, clients, home = homedir() }) {
+function isPozooManagedUrl(url) {
+  return typeof url === "string" && /^https:\/\/([a-z0-9-]+\.)?(pozhuai\.com|pozoo\.[a-z]+|shanechang\.workers\.dev)\//i.test(url);
+}
+
+export async function configureClients({ clients, home = homedir(), server = POZOO_SERVER }) {
   const results = [];
 
   for (const client of clients) {
@@ -84,19 +85,14 @@ export async function configureClients({ profiles, clients, home = homedir() }) 
         if (!err || err.code !== "ENOENT") throw err;
       }
 
-      const entries = parseCodexManagedBlock(existing);
-      for (const profile of profiles) {
-        entries.set(profile.serverName, profile.mcpUrl);
-      }
-
       const stripped = stripCodexManagedBlock(existing);
-      const block = renderCodexManagedBlock(entries);
+      const block = renderCodexManagedBlock(server);
       const next = stripped ? `${stripped}\n\n${block}` : block;
       await atomicWriteText(configPath, next);
       results.push({
         client,
         path: configPath,
-        servers: profiles.map((p) => ({ name: p.serverName, url: p.mcpUrl })),
+        server: { name: server.serverName, url: server.mcpUrl },
       });
       continue;
     }
@@ -105,31 +101,40 @@ export async function configureClients({ profiles, clients, home = homedir() }) 
     if (!doc.mcpServers || typeof doc.mcpServers !== "object" || Array.isArray(doc.mcpServers)) {
       doc.mcpServers = {};
     }
-    for (const profile of profiles) {
-      if (client === "claude") {
-        doc.mcpServers[profile.serverName] = {
-          type: "http",
-          url: profile.mcpUrl,
-        };
-      } else {
-        doc.mcpServers[profile.serverName] = {
-          url: profile.mcpUrl,
-        };
+
+    // Migrate any legacy Pozoo-managed server keys cleanly to the single `pozoo` entry.
+    for (const legacyName of server.legacyServerNames || []) {
+      const legacyEntry = doc.mcpServers[legacyName];
+      if (legacyEntry && isPozooManagedUrl(legacyEntry.url)) {
+        delete doc.mcpServers[legacyName];
       }
     }
+
+    if (client === "claude") {
+      doc.mcpServers[server.serverName] = {
+        type: "http",
+        url: server.mcpUrl,
+      };
+    } else {
+      doc.mcpServers[server.serverName] = {
+        url: server.mcpUrl,
+      };
+    }
+
     await atomicWriteText(configPath, `${JSON.stringify(doc, null, 2)}\n`);
     results.push({
       client,
       path: configPath,
-      servers: profiles.map((p) => ({ name: p.serverName, url: p.mcpUrl })),
+      server: { name: server.serverName, url: server.mcpUrl },
     });
   }
 
   return results;
 }
 
-export async function uninstallClientConfigs({ profiles, clients, home = homedir() }) {
+export async function uninstallClientConfigs({ clients, home = homedir(), server = POZOO_SERVER }) {
   const results = [];
+  const allNames = [server.serverName, ...(server.legacyServerNames || [])];
 
   for (const client of clients) {
     const configPath = getClientConfigPath(client, home);
@@ -142,17 +147,14 @@ export async function uninstallClientConfigs({ profiles, clients, home = homedir
         results.push({ client, path: configPath, removed: [] });
         continue;
       }
-      const entries = parseCodexManagedBlock(existing);
+      const managed = parseCodexManagedBlock(existing);
       const removed = [];
-      for (const profile of profiles) {
-        if (entries.delete(profile.serverName)) {
-          removed.push(profile.serverName);
-        }
+      for (const name of allNames) {
+        if (managed.has(name)) removed.push(name);
       }
-      const stripped = stripCodexManagedBlock(existing);
-      const block = renderCodexManagedBlock(entries);
-      const next = block ? (stripped ? `${stripped}\n\n${block}` : block) : (stripped ? `${stripped}\n` : "");
       if (removed.length > 0) {
+        const stripped = stripCodexManagedBlock(existing);
+        const next = stripped ? `${stripped}\n` : "";
         await atomicWriteText(configPath, next);
       }
       results.push({ client, path: configPath, removed });
@@ -166,12 +168,13 @@ export async function uninstallClientConfigs({ profiles, clients, home = homedir
       results.push({ client, path: configPath, removed: [] });
       continue;
     }
+
     const removed = [];
     if (doc.mcpServers && typeof doc.mcpServers === "object") {
-      for (const profile of profiles) {
-        if (Object.prototype.hasOwnProperty.call(doc.mcpServers, profile.serverName)) {
-          delete doc.mcpServers[profile.serverName];
-          removed.push(profile.serverName);
+      for (const name of allNames) {
+        if (Object.prototype.hasOwnProperty.call(doc.mcpServers, name)) {
+          delete doc.mcpServers[name];
+          removed.push(name);
         }
       }
     }
@@ -184,12 +187,11 @@ export async function uninstallClientConfigs({ profiles, clients, home = homedir
   return results;
 }
 
-export async function inspectClientConfigs({ profiles, clients, home = homedir() }) {
+export async function inspectClientConfigs({ clients, home = homedir(), server = POZOO_SERVER }) {
   const out = {};
 
   for (const client of clients) {
     const configPath = getClientConfigPath(client, home);
-    const serverStatus = {};
 
     if (client === "codex") {
       let raw = "";
@@ -199,21 +201,28 @@ export async function inspectClientConfigs({ profiles, clients, home = homedir()
         raw = "";
       }
       const managed = parseCodexManagedBlock(raw);
-      for (const profile of profiles) {
-        const managedUrl = managed.get(profile.serverName);
+      const detectCodex = (name) => {
+        if (managed.has(name)) return managed.get(name);
         const looseRegex = new RegExp(
-          `\\[mcp_servers\\.${escapeRegExp(profile.serverName)}\\][\\s\\S]*?url\\s*=\\s*"([^"]+)"`,
+          `\\[mcp_servers\\.${escapeRegExp(name)}\\][\\s\\S]*?url\\s*=\\s*"([^"]+)"`,
         );
-        const looseMatch = raw.match(looseRegex);
-        const detectedUrl = managedUrl || (looseMatch ? looseMatch[1] : null);
-        serverStatus[profile.id] = {
-          serverName: profile.serverName,
-          configured: Boolean(detectedUrl),
-          url: detectedUrl,
-          matchesCurrent: detectedUrl === profile.mcpUrl,
-        };
-      }
-      out[client] = { path: configPath, profiles: serverStatus };
+        const m = raw.match(looseRegex);
+        return m ? m[1] : null;
+      };
+
+      const url = detectCodex(server.serverName);
+      const legacy = (server.legacyServerNames || [])
+        .map((name) => ({ name, url: detectCodex(name) }))
+        .filter((x) => Boolean(x.url));
+
+      out[client] = {
+        path: configPath,
+        serverName: server.serverName,
+        configured: Boolean(url),
+        url,
+        matchesCurrent: url === server.mcpUrl,
+        legacyDetected: legacy,
+      };
       continue;
     }
 
@@ -223,17 +232,24 @@ export async function inspectClientConfigs({ profiles, clients, home = homedir()
     } catch {
       doc = {};
     }
-    for (const profile of profiles) {
-      const entry = doc.mcpServers?.[profile.serverName];
-      const detectedUrl = entry && typeof entry.url === "string" ? entry.url : null;
-      serverStatus[profile.id] = {
-        serverName: profile.serverName,
-        configured: Boolean(detectedUrl),
-        url: detectedUrl,
-        matchesCurrent: detectedUrl === profile.mcpUrl,
-      };
-    }
-    out[client] = { path: configPath, profiles: serverStatus };
+
+    const entry = doc.mcpServers?.[server.serverName];
+    const url = entry && typeof entry.url === "string" ? entry.url : null;
+    const legacy = (server.legacyServerNames || [])
+      .map((name) => ({
+        name,
+        url: typeof doc.mcpServers?.[name]?.url === "string" ? doc.mcpServers[name].url : null,
+      }))
+      .filter((x) => Boolean(x.url));
+
+    out[client] = {
+      path: configPath,
+      serverName: server.serverName,
+      configured: Boolean(url),
+      url,
+      matchesCurrent: url === server.mcpUrl,
+      legacyDetected: legacy,
+    };
   }
 
   return out;

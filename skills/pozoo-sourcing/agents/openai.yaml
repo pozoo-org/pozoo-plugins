@@ -1,4 +1,0 @@
-interface:
-  display_name: "Pozoo Sourcing"
-  short_description: "Source audited global OEM/ODM factories with FOB quotes, direct emails, and WhatsApp links."
-  default_prompt: "Help me source vetted OEM/ODM manufacturers via Pozoo Global Sourcing, or check my active sourcing cases."

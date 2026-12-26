@@ -2,9 +2,9 @@
   "name": "pozoo",
   "version": "1.4.0",
   "type": "module",
-  "description": "Unified Pozoo MCP installer, Agent Skills, and thin CLI for global B2B sourcing (overseas buyers) and foreign-trade growth (exporters)",
+  "description": "Official Pozoo MCP installer and Agent Skill for global B2B sourcing and trade (Codex, Claude Code, Cursor)",
   "license": "MIT",
-  "homepage": "https://sourcing.pozhuai.com",
+  "homepage": "https://sourcing.pozhuai.com/mcp-setup",
   "repository": {
     "type": "git",
     "url": "https://github.com/pozoo-org/pozoo-plugins.git"
@@ -29,24 +29,21 @@
     "node": ">=20.0.0"
   },
   "bin": {
-    "pozoo": "./bin/pozoo.mjs",
-    "pozoo-cli": "./cli/pozoo.mjs"
+    "pozoo": "./bin/pozoo.mjs"
   },
   "files": [
     "bin",
     "src",
-    "cli",
     "skills",
     "mcp-registry",
     "README.md",
-    "README.en.md",
+    "README.zh.md",
     "LICENSE"
   ],
   "scripts": {
     "validate": "node scripts/validate.mjs",
-    "build:packages": "node scripts/build-packages.mjs",
     "test:cli": "node --test tests/*.test.mjs",
     "pack:check": "npm pack --dry-run",
-    "test": "node scripts/validate.mjs && node scripts/build-packages.mjs && node --test tests/*.test.mjs"
+    "test": "node scripts/validate.mjs && node --test tests/*.test.mjs"
   }
 }

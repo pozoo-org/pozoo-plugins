@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { PACKAGE_VERSION } from "./constants.mjs";
+import { PACKAGE_VERSION, POZOO_SERVER } from "./constants.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, "..");
@@ -59,9 +59,9 @@ async function readManifest(home) {
   try {
     const raw = await fs.readFile(getManifestPath(home), "utf8");
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : { skills: {} };
+    return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
-    return { skills: {} };
+    return {};
   }
 }
 
@@ -88,140 +88,158 @@ async function copyDirAtomic(srcDir, destDir) {
 }
 
 /**
- * Installs selected profile Skills into target AI clients with SHA-256 & semver
- * downgrade protection.
+ * Installs the single unified `pozoo` Skill into target AI clients with
+ * SHA-256 verification, semver downgrade protection, and legacy skill cleanup.
  */
-export async function installSkills({
-  profiles,
+export async function installSkill({
   clients,
   home = homedir(),
   version = PACKAGE_VERSION,
   force = false,
+  server = POZOO_SERVER,
 }) {
   const manifest = await readManifest(home);
-  if (!manifest.skills || typeof manifest.skills !== "object") {
-    manifest.skills = {};
+  const srcDir = path.join(REPO_ROOT, "skills", server.skillName);
+  await fs.access(path.join(srcDir, "SKILL.md"));
+  const checksum = await computeDirectoryChecksum(srcDir);
+
+  const prev = manifest.skill && typeof manifest.skill === "object" ? manifest.skill : null;
+  if (!force && prev && prev.version && compareSemver(version, prev.version) < 0) {
+    return {
+      skill: server.skillName,
+      action: "skipped_downgrade",
+      installedVersion: prev.version,
+      requestedVersion: version,
+      targets: prev.targets || [],
+      legacyRemoved: [],
+    };
   }
 
-  const results = [];
+  const targets = [];
+  const legacyRemoved = [];
+  let allPresentAndMatching = true;
 
-  for (const profile of profiles) {
-    const srcDir = path.join(REPO_ROOT, "skills", profile.skillName);
-    await fs.access(path.join(srcDir, "SKILL.md"));
-    const checksum = await computeDirectoryChecksum(srcDir);
-    const prev = manifest.skills[profile.skillName];
+  for (const client of clients) {
+    const root = getSkillInstallRoot(client, home);
+    const destDir = path.join(root, server.skillName);
 
-    if (!force && prev && prev.version && compareSemver(version, prev.version) < 0) {
-      results.push({
-        skill: profile.skillName,
-        profile: profile.id,
-        action: "skipped_downgrade",
-        installedVersion: prev.version,
-        requestedVersion: version,
-        targets: prev.targets || [],
-      });
-      continue;
-    }
-
-    const targets = [];
-    let allPresentAndMatching = true;
-
-    for (const client of clients) {
-      const destDir = path.join(getSkillInstallRoot(client, home), profile.skillName);
-      let existingChecksum = "";
+    // Clean up legacy split skill directories if present.
+    for (const legacyName of server.legacySkillNames || []) {
+      const legacyDir = path.join(root, legacyName);
       try {
-        existingChecksum = await computeDirectoryChecksum(destDir);
+        await fs.access(legacyDir);
+        await fs.rm(legacyDir, { recursive: true, force: true });
+        legacyRemoved.push({ client, skill: legacyName, path: legacyDir });
       } catch {
-        existingChecksum = "";
-      }
-      if (!force && existingChecksum === checksum) {
-        targets.push({ client, path: destDir, status: "up_to_date" });
-      } else {
-        allPresentAndMatching = false;
-        await copyDirAtomic(srcDir, destDir);
-        targets.push({ client, path: destDir, status: "installed" });
+        // Not installed
       }
     }
 
-    manifest.skills[profile.skillName] = {
-      profile: profile.id,
+    let existingChecksum = "";
+    try {
+      existingChecksum = await computeDirectoryChecksum(destDir);
+    } catch {
+      existingChecksum = "";
+    }
+
+    if (!force && existingChecksum === checksum) {
+      targets.push({ client, path: destDir, status: "up_to_date" });
+    } else {
+      allPresentAndMatching = false;
+      await copyDirAtomic(srcDir, destDir);
+      targets.push({ client, path: destDir, status: "installed" });
+    }
+  }
+
+  const nextManifest = {
+    version,
+    skill: {
+      name: server.skillName,
       version,
       checksum,
       targets: targets.map((t) => ({ client: t.client, path: t.path })),
-      updatedAt: new Date().toISOString(),
-    };
+    },
+    updatedAt: new Date().toISOString(),
+  };
+  await writeManifest(home, nextManifest);
 
-    results.push({
-      skill: profile.skillName,
-      profile: profile.id,
-      action: allPresentAndMatching ? "up_to_date" : "installed",
-      version,
-      checksum,
-      targets,
-    });
-  }
-
-  manifest.version = version;
-  manifest.updatedAt = new Date().toISOString();
-  await writeManifest(home, manifest);
-
-  return results;
+  return {
+    skill: server.skillName,
+    action: allPresentAndMatching ? "up_to_date" : "installed",
+    version,
+    checksum,
+    targets,
+    legacyRemoved,
+  };
 }
 
-export async function uninstallSkills({ profiles, clients, home = homedir() }) {
+export async function uninstallSkill({ clients, home = homedir(), server = POZOO_SERVER }) {
   const manifest = await readManifest(home);
-  const removed = [];
+  const allSkillNames = [server.skillName, ...(server.legacySkillNames || [])];
+  const targets = [];
 
-  for (const profile of profiles) {
-    const paths = [];
-    for (const client of clients) {
-      const destDir = path.join(getSkillInstallRoot(client, home), profile.skillName);
+  for (const client of clients) {
+    const root = getSkillInstallRoot(client, home);
+    for (const name of allSkillNames) {
+      const destDir = path.join(root, name);
       try {
         await fs.access(destDir);
         await fs.rm(destDir, { recursive: true, force: true });
-        paths.push({ client, path: destDir, removed: true });
+        targets.push({ client, skill: name, path: destDir, removed: true });
       } catch {
-        paths.push({ client, path: destDir, removed: false });
+        if (name === server.skillName) {
+          targets.push({ client, skill: name, path: destDir, removed: false });
+        }
       }
     }
-    if (manifest.skills && manifest.skills[profile.skillName]) {
-      const remaining = (manifest.skills[profile.skillName].targets || []).filter(
-        (t) => !clients.includes(t.client),
-      );
-      if (remaining.length === 0) {
-        delete manifest.skills[profile.skillName];
-      } else {
-        manifest.skills[profile.skillName].targets = remaining;
-      }
-    }
-    removed.push({ skill: profile.skillName, profile: profile.id, targets: paths });
   }
 
-  manifest.updatedAt = new Date().toISOString();
-  await writeManifest(home, manifest);
-  return removed;
+  if (manifest.skill && Array.isArray(manifest.skill.targets)) {
+    const remaining = manifest.skill.targets.filter((t) => !clients.includes(t.client));
+    if (remaining.length === 0) {
+      delete manifest.skill;
+    } else {
+      manifest.skill.targets = remaining;
+    }
+    manifest.updatedAt = new Date().toISOString();
+    await writeManifest(home, manifest);
+  }
+
+  return { skill: server.skillName, targets };
 }
 
-export async function inspectInstalledSkills({ profiles, clients, home = homedir() }) {
+export async function inspectInstalledSkill({ clients, home = homedir(), server = POZOO_SERVER }) {
   const manifest = await readManifest(home);
-  const items = [];
-  for (const profile of profiles) {
-    const clientStates = {};
-    for (const client of clients) {
-      const destDir = path.join(getSkillInstallRoot(client, home), profile.skillName);
+  const clientStates = {};
+
+  for (const client of clients) {
+    const root = getSkillInstallRoot(client, home);
+    const destDir = path.join(root, server.skillName);
+    let installed = false;
+    try {
+      await fs.access(path.join(destDir, "SKILL.md"));
+      installed = true;
+    } catch {
+      installed = false;
+    }
+
+    const legacy = [];
+    for (const legacyName of server.legacySkillNames || []) {
+      const legacyDir = path.join(root, legacyName);
       try {
-        await fs.access(path.join(destDir, "SKILL.md"));
-        clientStates[client] = { installed: true, path: destDir };
+        await fs.access(path.join(legacyDir, "SKILL.md"));
+        legacy.push(legacyName);
       } catch {
-        clientStates[client] = { installed: false, path: destDir };
+        // Not installed
       }
     }
-    items.push({
-      profile: profile.id,
-      skill: profile.skillName,
-      recordedVersion: manifest.skills?.[profile.skillName]?.version || null,
-      clients: clientStates,
-    });
+
+    clientStates[client] = { installed, path: destDir, legacySkills: legacy };
   }
-  return items;
+
+  return {
+    skill: server.skillName,
+    recordedVersion: manifest.skill?.version || null,
+    clients: clientStates,
+  };
 }

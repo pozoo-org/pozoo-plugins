@@ -3,14 +3,6 @@ name: Publish Official MCP Registry
 on:
   workflow_dispatch:
     inputs:
-      target:
-        description: "Server manifest(s) to validate/publish"
-        type: choice
-        default: "pozoo"
-        options:
-          - pozoo
-          - growth
-          - all
       dry_run:
         description: "Validate only (skip OIDC publish)"
         type: boolean
@@ -22,6 +14,7 @@ permissions:
 
 env:
   MCP_PUBLISHER_VERSION: v1.8.42
+  MANIFEST_PATH: mcp-registry/server.json
 
 jobs:
   publish:
@@ -60,39 +53,12 @@ jobs:
           rm -f "$archive" "$archive.sigstore.json"
           ./mcp-publisher --version
 
-      - name: Resolve target manifests
-        id: targets
-        run: |
-          case "${{ inputs.target }}" in
-            pozoo)
-              echo "files=mcp-registry/sourcing-server.json" >> "$GITHUB_OUTPUT"
-              ;;
-            growth)
-              echo "files=mcp-registry/server.json" >> "$GITHUB_OUTPUT"
-              ;;
-            all)
-              echo "files=mcp-registry/sourcing-server.json mcp-registry/server.json" >> "$GITHUB_OUTPUT"
-              ;;
-            *)
-              echo "Unsupported target: ${{ inputs.target }}"
-              exit 1
-              ;;
-          esac
-
-      - name: Validate manifest(s) against Official MCP Registry
-        run: |
-          set -euo pipefail
-          for f in ${{ steps.targets.outputs.files }}; do
-            echo "=== Validating $f ==="
-            ./mcp-publisher validate "$f"
-          done
+      - name: Validate manifest against Official MCP Registry
+        run: ./mcp-publisher validate "${MANIFEST_PATH}"
 
       - name: Authenticate via GitHub OIDC and publish
         if: inputs.dry_run == false
         run: |
           set -euo pipefail
           ./mcp-publisher login github-oidc
-          for f in ${{ steps.targets.outputs.files }}; do
-            echo "=== Publishing $f ==="
-            ./mcp-publisher publish --skip-existing "$f"
-          done
+          ./mcp-publisher publish --skip-existing "${MANIFEST_PATH}"

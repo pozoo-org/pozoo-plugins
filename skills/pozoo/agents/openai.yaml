@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pozoo"
+  short_description: "Global B2B OEM/ODM factory sourcing & supplier matching via Pozoo MCP"
+  default_prompt: "Use Pozoo MCP to find audited OEM/ODM manufacturers, track my active sourcing cases, or review matched factory quotes and direct WhatsApp contacts."
