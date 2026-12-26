@@ -1,0 +1,25 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.pozhuai/pozoo-sourcing",
+  "title": "Pozoo Global Sourcing",
+  "description": "Match overseas B2B buyers with audited OEM/ODM factories, FOB quotes, and direct WhatsApp contacts.",
+  "version": "0.4.0",
+  "websiteUrl": "https://sourcing.pozhuai.com/mcp-setup",
+  "repository": {
+    "url": "https://github.com/pozoo-org/pozoo-plugins",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://sourcing.pozhuai.com/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://sourcing.pozhuai.com/mcp"
+    }
+  ]
+}

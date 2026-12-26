@@ -1,19 +1,52 @@
 {
-  "name": "@pozoo/plugins",
-  "version": "1.3.0",
-  "private": true,
+  "name": "pozoo",
+  "version": "1.4.0",
   "type": "module",
-  "description": "Public MCP configs, zero-dependency MCP CLI, portable Agent Skills, and offline plugin packages (Accio Work, WorkBuddy, Doubao Work) for Pozoo (破竹)",
+  "description": "Unified Pozoo MCP installer, Agent Skills, and thin CLI for global B2B sourcing (overseas buyers) and foreign-trade growth (exporters)",
+  "license": "MIT",
+  "homepage": "https://sourcing.pozhuai.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pozoo-org/pozoo-plugins.git"
+  },
+  "keywords": [
+    "pozoo",
+    "mcp",
+    "model-context-protocol",
+    "b2b-sourcing",
+    "global-sourcing",
+    "oem",
+    "odm",
+    "codex",
+    "claude",
+    "cursor",
+    "agent-skill"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=20.0.0"
   },
   "bin": {
+    "pozoo": "./bin/pozoo.mjs",
     "pozoo-cli": "./cli/pozoo.mjs"
   },
+  "files": [
+    "bin",
+    "src",
+    "cli",
+    "skills",
+    "mcp-registry",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
   "scripts": {
     "validate": "node scripts/validate.mjs",
     "build:packages": "node scripts/build-packages.mjs",
     "test:cli": "node --test tests/*.test.mjs",
+    "pack:check": "npm pack --dry-run",
     "test": "node scripts/validate.mjs && node scripts/build-packages.mjs && node --test tests/*.test.mjs"
   }
 }

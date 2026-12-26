@@ -1,0 +1,60 @@
+name: Publish Unified Pozoo npm Package
+
+on:
+  push:
+    tags:
+      - "npm-v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run only (do not publish to npm)"
+        type: boolean
+        default: true
+      dist_tag:
+        description: "npm dist-tag (e.g. latest or next)"
+        type: string
+        default: "latest"
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Guard OIDC environment (no legacy NODE_AUTH_TOKEN)
+        run: |
+          if [ -n "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "NODE_AUTH_TOKEN must be unset for npm OIDC Trusted Publishing"
+            exit 1
+          fi
+          npm --version
+
+      - name: Verify package version parity on npm-v* tag
+        if: startsWith(github.ref, 'refs/tags/npm-v')
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#npm-v}"
+          PKG_VER="$(node -p "require('./package.json').version")"
+          if [ "$TAG_VER" != "$PKG_VER" ]; then
+            echo "Tag version ($TAG_VER) does not match package.json ($PKG_VER)"
+            exit 1
+          fi
+
+      - name: Validate, package, and run full test suite
+        run: npm test
+
+      - name: Verify npm pack whitelist
+        run: npm pack --dry-run
+
+      - name: Publish to npm via OIDC Trusted Publishing
+        if: startsWith(github.ref, 'refs/tags/npm-v') || inputs.dry_run == false
+        run: |
+          DIST_TAG="${{ inputs.dist_tag || 'latest' }}"
+          npm publish --provenance --access public --tag "${DIST_TAG}"

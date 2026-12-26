@@ -1,8 +1,42 @@
-# Pozoo · 破竹 MCP & AI Agent 插件库
+# Pozoo · 破竹统一 MCP & AI Agent 插件库（`pozoo`）
 
-**把一件出口商品（或阿里国际站主推品）丢给你的 AI，几分钟同时拿到「经过官网核验的海外 B2B 线下买家 + 六平台社媒垂直测评达人」以及可直接转发给老板/客户的密码门禁分享页。**
+**一个统一品牌包 [`pozoo`](./package.json)，按角色模块化承接海外买方直采与外贸卖方拓客两套远程 MCP 与 Agent Skill；后续新增能力继续按 `--profile` 扩展，不再为每个子业务拆分零散包名。**
 
-> [English README](./README.en.md) · [下载三端离线插件包（Releases）](https://github.com/pozoo-org/pozoo-plugins/releases/latest) · [全球海关情报](https://pozhuai.com/customs/) · [免登录体验真实分享页（105 位美国机械键盘达人）](https://app.pozhuai.com/share/88932984-c60e-400e-8a37-3ea5bb17aa33) · [Web 工作台](https://app.pozhuai.com/new?mode=dual) · [Chrome 侧边栏插件（审核中）](https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn) · [官网文档](https://pozhuai.com/integrations/) · [国际站双路方案](https://pozhuai.com/alibaba/)
+> [English README](./README.en.md) · [下载三端离线插件包（Releases）](https://github.com/pozoo-org/pozoo-plugins/releases/latest) · [海外买方寻源 MCP（sourcing）](https://sourcing.pozhuai.com/mcp-setup) · [全球海关情报](https://pozhuai.com/customs/) · [免登录体验真实分享页（105 位美国机械键盘达人）](https://app.pozhuai.com/share/88932984-c60e-400e-8a37-3ea5bb17aa33) · [Web 工作台](https://app.pozhuai.com/new?mode=dual) · [Chrome 侧边栏插件（审核中）](https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn) · [官网文档](https://pozhuai.com/integrations/) · [国际站双路方案](https://pozhuai.com/alibaba/)
+
+## 统一品牌包 `pozoo`（按角色按需启用，保持上下文干净）
+
+| Profile (`--profile`) | 面向身份 | 远程 MCP 端点 | 内置 Skill | 工具规模与登录方式 |
+|---|---|---|---|---|
+| **`sourcing`（默认）** | 海外买方 / 采购 / 品牌方 | `https://sourcing.pozhuai.com/mcp` | `skills/pozoo-sourcing` | 6 个精简工具；OAuth 2.1 + 邮箱 6 位验证码免密登录，直连真实中国工厂 / OEM 报价 / WhatsApp 联系人 |
+| **`growth`** | 外贸出口商 / 工厂 / 跨境卖家 | `https://api.pozhuai.com/mcp` | `skills/pozoo-growth` | 48 个扁平工具；OAuth 2.1 + 工作台账号体系，覆盖全球海关情报、海外 B2B 线下买家、六平台达人寻源与密码分享页 |
+| **`all`** | 全栈用户 / 代理商 | 同时配置上述两个端点 | 同时安装两个 Skill | 一次写入，各自仍保持独立远程 MCP，按需开关，不污染单任务上下文 |
+
+### 一行命令安装（支持 Codex / Claude Code / Cursor）
+
+```bash
+# 1. 默认：海外买方工厂直采（安装 pozoo-sourcing Skill + 写入远程 MCP 配置）
+npx -y pozoo setup
+
+# 2. 外贸出口商拓客 & 全球海关（安装 pozoo-growth Skill + 写入 api.pozhuai.com/mcp）
+npx -y pozoo setup --profile growth
+
+# 3. 同时启用两套角色能力
+npx -y pozoo setup --profile all
+
+# 4. 仅检测 OAuth 2.1 / 本地安装状态，或查看全部角色清单
+npx -y pozoo status
+npx -y pozoo profiles
+
+# 5. 或通过开源 Skill 生态直接安装本仓全部 Skill
+npx skills add pozoo-org/pozoo-plugins
+```
+
+> 写入配置后在对应宿主触发 OAuth 2.1 登录（例如 Codex 执行 `codex mcp login pozoo-sourcing` 或 `codex mcp login pozoo`）。所有配置均写入托管标记块或独立 server 键，不会覆盖你已有的其他 MCP 配置，随时可 `npx -y pozoo uninstall --profile all` 干净卸载。
+
+---
+
+## 外贸出口商拓客与多宿主接入详情（`growth`）
 
 支持 **两种零门槛接入方式**，共用同一套 `https://api.pozhuai.com/mcp` 后端协议、同一账号与积分账本：
 
@@ -87,14 +121,16 @@ url = "https://api.pozhuai.com/mcp"
 
 | 路径 | 适用宿主 / 用途 |
 |---|---|
+| [`bin/pozoo.mjs`](./bin/pozoo.mjs) · [`src/`](./src/constants.mjs) | 统一品牌 `pozoo` 薄安装器（`setup` / `prepare` / `status` / `uninstall` / `profiles`）与角色注册表，零外部依赖 |
 | [`cli/pozoo.mjs`](./cli/pozoo.mjs) | 零依赖单文件 Node 20+ 薄 CLI（OAuth 2.1 DCR+PKCE、Refresh 轮换、直连远程 MCP、CSV 导出） |
+| [`skills/pozoo-sourcing/SKILL.md`](./skills/pozoo-sourcing/SKILL.md) | 海外买方直采 Agent Skill（对接 `https://sourcing.pozhuai.com/mcp`，邮箱 6 位验证码 OAuth 2.1） |
 | [`skills/pozoo-growth/SKILL.md`](./skills/pozoo-growth/SKILL.md) | 跨宿主外贸双路增长 Agent Skill（兼容原生 MCP 与 `pozoo-cli`，强制先查余额、先确认方向） |
 | [`adapters/accio/`](./adapters/accio/README.md) | 阿里 Accio Work 插件清单（`plugin.json` / `clis.json` / 说明与安装指南） |
 | [`adapters/workbuddy/`](./adapters/workbuddy/README.md) | WorkBuddy 远程 MCP 与离线 Skill 包指南 |
 | [`adapters/doubao/`](./adapters/doubao/README.md) | 豆包工作 / 扣子 MCP 接入指引、离线 Skill 包与 3 组外贸双路剧本模板 |
 | [`adapters/claude/`](./adapters/claude/README.md) · [`adapters/cursor/`](./adapters/cursor/README.md) · [`adapters/codex/`](./adapters/codex/README.md) | Claude / Cursor / OpenAI Codex 远程 MCP 配置 |
 | [`scripts/build-packages.mjs`](./scripts/build-packages.mjs) | 零依赖纯 Node PKZIP 打包器，一键产出 Accio / WorkBuddy / 豆包工作三端 `.zip` |
-| [`mcp-registry/server.json`](./mcp-registry/server.json) | 官方 Model Context Protocol Registry 元数据清单 |
+| [`mcp-registry/sourcing-server.json`](./mcp-registry/sourcing-server.json) · [`mcp-registry/server.json`](./mcp-registry/server.json) | 官方 Model Context Protocol Registry 元数据清单（分别登记买方直采与外贸拓客远程 MCP） |
 
 ## 浏览器侧边栏插件（Chrome / Edge）
 

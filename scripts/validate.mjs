@@ -8,6 +8,7 @@ const ROOT = path.resolve(__dirname, "..");
 
 const EXPECTED_ORIGIN = "https://api.pozhuai.com";
 const EXPECTED_MCP_URL = `${EXPECTED_ORIGIN}/mcp`;
+const EXPECTED_SOURCING_MCP_URL = "https://sourcing.pozhuai.com/mcp";
 const EXPECTED_CHROME_STORE_URL =
   "https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn";
 const EXPECTED_RELEASES_URL =
@@ -57,7 +58,23 @@ for (const file of files) {
 }
 
 const pkg = JSON.parse(await fs.readFile(path.join(ROOT, "package.json"), "utf8"));
+assert.equal(pkg.name, "pozoo", "Unified brand package name must be pozoo");
 assert.match(pkg.version, /^\d+\.\d+\.\d+$/, "package.json version must be semver");
+
+const constantsSource = await fs.readFile(path.join(ROOT, "src", "constants.mjs"), "utf8");
+assert.ok(
+  constantsSource.includes(`export const PACKAGE_VERSION = "${pkg.version}";`),
+  `src/constants.mjs PACKAGE_VERSION must match package.json (${pkg.version})`,
+);
+assert.ok(
+  constantsSource.includes(EXPECTED_SOURCING_MCP_URL),
+  "src/constants.mjs must register sourcing.pozhuai.com/mcp",
+);
+assert.ok(
+  constantsSource.includes(EXPECTED_MCP_URL),
+  "src/constants.mjs must register api.pozhuai.com/mcp",
+);
+await fs.access(path.join(ROOT, "bin", "pozoo.mjs"));
 
 const cliSource = await fs.readFile(path.join(ROOT, "cli", "pozoo.mjs"), "utf8");
 assert.ok(
@@ -81,6 +98,34 @@ const serverJson = JSON.parse(
 );
 assert.equal(serverJson.remotes[0].url, EXPECTED_MCP_URL);
 assert.equal(serverJson.remotes[0].type, "streamable-http");
+
+const sourcingServerJson = JSON.parse(
+  await fs.readFile(path.join(ROOT, "mcp-registry", "sourcing-server.json"), "utf8"),
+);
+assert.equal(sourcingServerJson.name, "com.pozhuai/pozoo-sourcing");
+assert.equal(sourcingServerJson.remotes[0].url, EXPECTED_SOURCING_MCP_URL);
+assert.equal(sourcingServerJson.remotes[0].type, "streamable-http");
+assert.ok(
+  sourcingServerJson.description.length > 0 && sourcingServerJson.description.length <= 100,
+  "mcp-registry/sourcing-server.json description must satisfy 2025-12-11 <=100 char limit",
+);
+
+const sourcingSkillMd = await fs.readFile(
+  path.join(ROOT, "skills", "pozoo-sourcing", "SKILL.md"),
+  "utf8",
+);
+const sourcingFrontmatter = sourcingSkillMd.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+assert.ok(sourcingFrontmatter, "skills/pozoo-sourcing/SKILL.md must start with YAML frontmatter");
+assert.match(sourcingFrontmatter[1], /^name: pozoo-sourcing$/m);
+assert.ok(
+  sourcingFrontmatter[1].includes(`version: "${pkg.version}"`),
+  `skills/pozoo-sourcing/SKILL.md version must match package.json (${pkg.version})`,
+);
+assert.ok(sourcingSkillMd.includes(EXPECTED_SOURCING_MCP_URL));
+assert.ok(sourcingSkillMd.includes("list_my_cases"));
+assert.ok(sourcingSkillMd.includes("open_sourcing_case"));
+assert.ok(sourcingSkillMd.includes("get_matched_suppliers"));
+await fs.access(path.join(ROOT, "skills", "pozoo-sourcing", "agents", "openai.yaml"));
 
 const skillMd = await fs.readFile(
   path.join(ROOT, "skills", "pozoo-growth", "SKILL.md"),

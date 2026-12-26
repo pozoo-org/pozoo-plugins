@@ -15,7 +15,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const CLI_VERSION = "1.3.0";
+export const CLI_VERSION = "1.4.0";
 export const DEFAULT_ORIGIN = "https://api.pozhuai.com";
 const DEFAULT_SCOPES = "read tools jobs";
 const GUIDE_ALIASES = {

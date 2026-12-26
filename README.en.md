@@ -1,8 +1,44 @@
-# Pozoo MCP & AI Agent Plugins
+# Pozoo Unified MCP & AI Agent Plugins (`pozoo`)
 
-**Give any AI agent one product brief (or Alibaba.com listing) and get both verified overseas B2B offline buyers and 6-platform product-demo creators — delivered as ready-to-share password-gated web pages in minutes.**
+**One unified brand package ([`pozoo`](./package.json)) covering role-based remote MCP connectors and Agent Skills — from direct factory sourcing for overseas buyers (`sourcing`) to dual-channel B2B buyer & creator prospecting for exporters (`growth`).**
 
-> [中文文档](./README.md) · [Offline Plugin ZIPs (Releases)](https://github.com/pozoo-org/pozoo-plugins/releases/latest) · [Global Customs Intelligence](https://pozhuai.com/customs/) · [Live Interactive Sample (105 US Mechanical Keyboard Creators, No Login)](https://app.pozhuai.com/share/88932984-c60e-400e-8a37-3ea5bb17aa33) · [Web Workbench](https://app.pozhuai.com/new?mode=dual) · [Chrome Side Panel Extension (In Review)](https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn) · [API & MCP Docs](https://pozhuai.com/integrations/) · [llms.txt](https://pozhuai.com/llms.txt)
+> [中文文档](./README.md) · [Offline Plugin ZIPs (Releases)](https://github.com/pozoo-org/pozoo-plugins/releases/latest) · [Buyer Factory Sourcing MCP (`sourcing`)](https://sourcing.pozhuai.com/mcp-setup) · [Global Customs Intelligence](https://pozhuai.com/customs/) · [Live Interactive Sample (105 US Mechanical Keyboard Creators, No Login)](https://app.pozhuai.com/share/88932984-c60e-400e-8a37-3ea5bb17aa33) · [Web Workbench](https://app.pozhuai.com/new?mode=dual) · [Chrome Side Panel Extension (In Review)](https://chromewebstore.google.com/detail/gpdddpfmmmdjenkklknnldhfpncgpcjn) · [API & MCP Docs](https://pozhuai.com/integrations/) · [llms.txt](https://pozhuai.com/llms.txt)
+
+## Unified `pozoo` CLI & Role Profiles
+
+Install once under a single brand package and activate only the profile(s) matching your role so each remote MCP endpoint stays focused and context-efficient:
+
+| Profile (`--profile`) | Audience | Remote MCP Endpoint | Bundled Skill | Capabilities & Auth |
+|---|---|---|---|---|
+| **`sourcing` (default)** | Overseas buyers, importers, brands | `https://sourcing.pozhuai.com/mcp` | `skills/pozoo-sourcing` | 6 focused tools; passwordless 6-digit Email OTP via OAuth 2.1 + PKCE (`S256`) for audited OEM/ODM factories, FOB quotes, and WhatsApp contacts |
+| **`growth`** | Exporters & B2B sellers | `https://api.pozhuai.com/mcp` | `skills/pozoo-growth` | 48 flat tools; OAuth 2.1 + workbench credits for global customs records, verified B2B offline buyers, 6-platform creators, and password-gated share pages |
+| **`all`** | Full-stack operators & agencies | Both remote MCP endpoints | Both Skills | Configures both isolated MCP servers without bloating any single server's tool list |
+
+### One-Line Setup (Codex / Claude Code / Cursor)
+
+```bash
+# 1. Default: Overseas buyer factory sourcing (sourcing.pozhuai.com/mcp)
+npx -y pozoo setup
+
+# 2. Exporters: Global customs, B2B buyers & creator discovery (api.pozhuai.com/mcp)
+npx -y pozoo setup --profile growth
+
+# 3. Install both profiles at once
+npx -y pozoo setup --profile all
+
+# 4. Inspect live OAuth 2.1 discovery & local setup, or list profiles
+npx -y pozoo status
+npx -y pozoo profiles
+
+# 5. Or install Skills directly via the Agent Skills ecosystem
+npx skills add pozoo-org/pozoo-plugins
+```
+
+> After setup, authenticate in your host client (for example `codex mcp login pozoo-sourcing` or `codex mcp login pozoo`). Managed blocks never overwrite your other MCP servers and can be removed cleanly via `npx -y pozoo uninstall --profile all`.
+
+---
+
+## Exporter Growth & Multi-Host Connectors (`growth`)
 
 Connect via **native remote Streamable HTTP MCP** or import a **zero-dependency offline `.zip` plugin package** (for Alibaba Accio Work, WorkBuddy, or Doubao Work) — both share the same `https://api.pozhuai.com/mcp` endpoint, account, and pay-for-results credit ledger.
 
@@ -81,11 +117,13 @@ Generate a scoped `pz_live_*` Personal API Key (`read` / `tools` / `jobs`, optio
 
 ## Repository Contents
 
+- [`bin/pozoo.mjs`](./bin/pozoo.mjs) · [`src/`](./src/constants.mjs) — Unified zero-dependency `pozoo` CLI installer (`setup`, `prepare`, `status`, `uninstall`, `profiles`) and extensible role-profile registry.
 - [`cli/pozoo.mjs`](./cli/pozoo.mjs) — Zero-dependency single-file Node 20+ ESM thin MCP CLI with OAuth 2.1 DCR+PKCE, automatic token refresh, and CSV export.
+- [`skills/pozoo-sourcing/SKILL.md`](./skills/pozoo-sourcing/SKILL.md) — Portable Agent Skill for overseas buyer factory sourcing (`https://sourcing.pozhuai.com/mcp`, passwordless Email OTP OAuth 2.1).
 - [`skills/pozoo-growth/SKILL.md`](./skills/pozoo-growth/SKILL.md) — Portable Agent Skill supporting both native MCP and `pozoo-cli`, enforcing 0-credit balance checks and direction confirmation before spend.
 - [`adapters/accio/`](./adapters/accio/README.md) — Alibaba Accio Work plugin metadata (`plugin.json`, `clis.json`, description, and install guide).
 - [`scripts/build-packages.mjs`](./scripts/build-packages.mjs) — Zero-dependency pure-Node PKZIP packager emitting Accio Work, WorkBuddy, and Doubao Work `.zip` releases.
-- [`mcp-registry/server.json`](./mcp-registry/server.json) — Official MCP Registry manifest.
+- [`mcp-registry/sourcing-server.json`](./mcp-registry/sourcing-server.json) · [`mcp-registry/server.json`](./mcp-registry/server.json) — Official MCP Registry manifests for buyer sourcing and exporter growth.
 - [`adapters/claude/`](./adapters/claude/README.md) · [`adapters/cursor/`](./adapters/cursor/README.md) · [`adapters/codex/`](./adapters/codex/README.md) · [`adapters/workbuddy/`](./adapters/workbuddy/README.md) · [`adapters/doubao/`](./adapters/doubao/README.md) — Ready-to-use client connectors and workflow prompt packs.
 
 ## Browser Side Panel Extension (Chrome / Edge)
