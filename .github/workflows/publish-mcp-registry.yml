@@ -1,0 +1,98 @@
+name: Publish Official MCP Registry
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Server manifest(s) to validate/publish"
+        type: choice
+        default: "pozoo"
+        options:
+          - pozoo
+          - growth
+          - all
+      dry_run:
+        description: "Validate only (skip OIDC publish)"
+        type: boolean
+        default: true
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  MCP_PUBLISHER_VERSION: v1.8.42
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Run repository validation and tests
+        run: npm test
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+          ./mcp-publisher --version
+
+      - name: Resolve target manifests
+        id: targets
+        run: |
+          case "${{ inputs.target }}" in
+            pozoo)
+              echo "files=mcp-registry/sourcing-server.json" >> "$GITHUB_OUTPUT"
+              ;;
+            growth)
+              echo "files=mcp-registry/server.json" >> "$GITHUB_OUTPUT"
+              ;;
+            all)
+              echo "files=mcp-registry/sourcing-server.json mcp-registry/server.json" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "Unsupported target: ${{ inputs.target }}"
+              exit 1
+              ;;
+          esac
+
+      - name: Validate manifest(s) against Official MCP Registry
+        run: |
+          set -euo pipefail
+          for f in ${{ steps.targets.outputs.files }}; do
+            echo "=== Validating $f ==="
+            ./mcp-publisher validate "$f"
+          done
+
+      - name: Authenticate via GitHub OIDC and publish
+        if: inputs.dry_run == false
+        run: |
+          set -euo pipefail
+          ./mcp-publisher login github-oidc
+          for f in ${{ steps.targets.outputs.files }}; do
+            echo "=== Publishing $f ==="
+            ./mcp-publisher publish --skip-existing "$f"
+          done

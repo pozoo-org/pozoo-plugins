@@ -96,13 +96,18 @@ assert.deepEqual(
 const serverJson = JSON.parse(
   await fs.readFile(path.join(ROOT, "mcp-registry", "server.json"), "utf8"),
 );
+assert.equal(serverJson.name, "io.github.pozoo-org/pozoo-growth");
 assert.equal(serverJson.remotes[0].url, EXPECTED_MCP_URL);
 assert.equal(serverJson.remotes[0].type, "streamable-http");
+assert.ok(
+  serverJson.description.length > 0 && serverJson.description.length <= 100,
+  "mcp-registry/server.json description must satisfy 2025-12-11 <=100 char limit",
+);
 
 const sourcingServerJson = JSON.parse(
   await fs.readFile(path.join(ROOT, "mcp-registry", "sourcing-server.json"), "utf8"),
 );
-assert.equal(sourcingServerJson.name, "com.pozhuai/pozoo-sourcing");
+assert.equal(sourcingServerJson.name, "io.github.pozoo-org/pozoo");
 assert.equal(sourcingServerJson.remotes[0].url, EXPECTED_SOURCING_MCP_URL);
 assert.equal(sourcingServerJson.remotes[0].type, "streamable-http");
 assert.ok(
