@@ -2,7 +2,7 @@
 name: pozoo-sourcing
 description: Global B2B OEM/ODM factory sourcing via the official Pozoo Sourcing MCP (https://sourcing.pozhuai.com/mcp). Match overseas buyers with audited OEM/ODM manufacturers, collect FOB quotes, manage sourcing briefs, and receive direct factory emails and WhatsApp (wa.me) contacts — always free for buyers.
 metadata:
-  version: "1.6.0"
+  version: "1.6.1"
   product: "sourcing"
   registry_id: "io.github.pozoo-org/pozoo"
   mcp_endpoint: "https://sourcing.pozhuai.com/mcp"
@@ -48,9 +48,16 @@ Keep Pozoo aware of the buyer's real sourcing context across sessions without re
 
 ## 4. End-to-End Sourcing Workflow
 
-1. **Read intake guide when needed**: load `pozoo://sourcing-intake-guide` before drafting a complex OEM/ODM brief.
-2. **Synthesize first, ask minimally**: extract product specs, materials, dimensions, target MOQ, FOB budget, destination market, and certifications directly from the conversation; ask only for genuine critical gaps before calling `pozoo_buyer_open_case`.
-3. **Share the live tracking link**: immediately give the buyer the returned `track_url` so they can inspect progress or share with teammates.
+1. **Read intake guide & saved context first**: call `pozoo_core_profile(action="get")` and `pozoo_buyer_list_cases` (and load `pozoo://sourcing-intake-guide` when helpful) so returning buyers never repeat known company, market, channel, or certification details.
+2. **PM-style pre-brief discovery (dynamic interactive choices)**: when the buyer gives only a rough product idea (for example, "find a plush toy factory"), do **not** submit a bare one-liner right away. Act like an experienced sourcing product manager and **dynamically craft 3–5 tailored multiple-choice questions yourself** covering ONLY the missing quoting dimensions:
+   - **Product & Specs**: exact item type, materials, dimensions, quality grade.
+   - **Business Purpose & Sales Channel**: DTC storefront, Amazon/marketplace, wholesale/retail, domestic e-commerce, corporate gifting, etc.
+   - **Target Market & Compliance**: destination market and product-specific certifications (e.g., EN71/ASTM/3C for toys, FDA/LFGB for food contact, CE/FCC/UL for electronics, OEKO-TEX/BSCI for apparel).
+   - **Customization Depth**: ready-stock private label, ODM color/packaging tweak, or custom tooling OEM.
+   - **Volume & Budget**: pilot MOQ, target FOB or retail price tier, expected volume.
+   - **Delivery & Packaging**: target delivery window and retail/FBA packaging needs.
+   - Prefer your host's native interactive selection / ask-user UI (or crisp `A/B/C` options with a sensible default and open "Other" option). Keep discovery to **1–2 crisp rounds max**, then present a concise **Sourcing Solution Brief** card for confirmation. *(Bypass rule: if the buyer already supplied a thorough brief or explicitly asks to submit immediately, submit right away without stalling.)*
+3. **Submit full confirmed solution in ONE call & share `track_url`**: pass all confirmed specs and commercial context (`product_summary`, `business_purpose`, `sales_channels`, `customization_depth`, `specs_and_certs`, `destination_country`, `target_moq`, `target_fob_usd`, `timeline`, `packaging_requirements`, `compliance_requirements`) together to `pozoo_buyer_open_case` and immediately share the returned `track_url`.
 4. **Arm real-time listening (zero-polling event stream)**: immediately after `pozoo_buyer_open_case` or `pozoo_buyer_post_update`, check the returned `watch_command` (`npx -y pozoo watch <case_id> --since-seq <last_seq> --max-events 1`):
    - **If your host can run background shell tasks** (Codex, Claude Code, Cursor, etc.), launch `watch_command` in the background right away (never block the chat turn). It streams real-time SSE events as clean NDJSON on `stdout` (with a `[pozoo-watch] listening ...` marker on `stderr`) and exits as soon as a new reply or factory shortlist arrives.
    - **On wakeup**, read the event payload (`specialist_reply`, `shortlist_published`, or `status_changed`) and proactively brief the buyer:

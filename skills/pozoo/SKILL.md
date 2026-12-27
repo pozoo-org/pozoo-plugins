@@ -2,7 +2,7 @@
 name: pozoo
 description: Dual-sided global B2B trade & factory sourcing via the official Pozoo MCP (https://pozhuai.com/mcp, registry io.github.pozoo-org/pozoo). Covers both (1) Buyer Sourcing — find/vet OEM/ODM factories, FOB quotes, direct factory WhatsApp (always 0 credits) and (2) Seller Growth — overseas B2B buyer discovery, decision-maker emails, 6-platform creator sourcing, global customs intelligence, and own-mailbox outreach (找工厂 / 海外采购 / 寻源 / 外贸获客 / 查海关数据 / 找海外达人).
 metadata:
-  version: "1.6.0"
+  version: "1.6.1"
   registry_id: "io.github.pozoo-org/pozoo"
   mcp_endpoint: "https://pozhuai.com/mcp"
 ---
@@ -74,6 +74,6 @@ Keep Pozoo aware of the user's real business context across sessions without rep
 
 ## 5. Execution & Presentation Guardrails
 
-- **Buyer workflow**: read `pozoo://sourcing-intake-guide` when needed; check `pozoo_buyer_list_cases` first for returning buyers; after `pozoo_buyer_open_case` or `pozoo_buyer_post_update`, launch the returned `watch_command` (`npx -y pozoo watch <case_id> --since-seq <last_seq> --max-events 1`) as a background task whenever the host supports shell execution so new replies or `shortlist_published` events wake you immediately (hosts without shell access can use `pozoo_buyer_sync_updates(wait_seconds=20)`); keep `pozoo_buyer_post_update` crisp (30–90 words like live trade chat); never present `pozoo://sample-dossiers` examples as live factories.
+- **Buyer workflow**: read `pozoo://sourcing-intake-guide` when needed; check `pozoo_core_profile(action="get")` and `pozoo_buyer_list_cases` first for returning buyers; when a buyer starts with only a rough product idea, act as a sourcing PM first—dynamically generate 3–5 tailored multiple-choice questions yourself (preferring native interactive selection UI or crisp A/B/C options, 1–2 rounds max) covering missing quoting dimensions (specs, purpose/channel, market/compliance, customization depth, MOQ/budget, timeline/packaging), confirm a structured Sourcing Solution Brief, then submit all fields in one `pozoo_buyer_open_case` call (skip questioning if already complete or urgent); after `pozoo_buyer_open_case` or `pozoo_buyer_post_update`, launch the returned `watch_command` (`npx -y pozoo watch <case_id> --since-seq <last_seq> --max-events 1`) as a background task whenever the host supports shell execution so new replies or `shortlist_published` events wake you immediately (hosts without shell access can use `pozoo_buyer_sync_updates(wait_seconds=20)`); keep `pozoo_buyer_post_update` crisp (30–90 words like live trade chat); never present `pozoo://sample-dossiers` examples as live factories.
 - **Seller workflow**: read on-demand playbooks (`pozoo://playbook/b2b`, `pozoo://playbook/growth-loop`, `pozoo://playbook/customs`) before complex runs; present lead/creator tiers as `高优` / `中优` / `不匹配` (never raw numeric scores); keep credit accounting and internal caching silent unless the user explicitly asks or hits insufficient credits.
 - **No internal leakage**: present Pozoo as seamless Agent-to-Agent trade infrastructure — never mention internal admin desks or internal ops workflows.
