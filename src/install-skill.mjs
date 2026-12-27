@@ -9,13 +9,25 @@ import { PACKAGE_VERSION, POZOO_SERVER } from "./constants.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, "..");
 
-function compareSemver(a, b) {
+export function compareSemver(a, b) {
   const pa = String(a || "0.0.0").split(".").map((n) => Number.parseInt(n, 10) || 0);
   const pb = String(b || "0.0.0").split(".").map((n) => Number.parseInt(n, 10) || 0);
   for (let i = 0; i < 3; i += 1) {
     if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
   }
   return 0;
+}
+
+export async function readSkillFrontmatterVersion(skillDir) {
+  try {
+    const content = await fs.readFile(path.join(skillDir, "SKILL.md"), "utf8");
+    const fm = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    if (!fm) return null;
+    const match = fm[1].match(/^\s*version:\s*"?([0-9]+\.[0-9]+\.[0-9]+)"?\s*$/m);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
 }
 
 async function listFilesRecursive(dir, base = dir) {
@@ -131,10 +143,16 @@ export async function installSkill({
   const targets = [];
   const legacyRemoved = [];
   let allPresentAndMatching = true;
+  let previousVersion = prev?.version || null;
 
   for (const client of clients) {
     const root = getSkillInstallRoot(client, home);
     const destDir = path.join(root, server.skillName);
+
+    const diskVer = await readSkillFrontmatterVersion(destDir);
+    if (diskVer && (!previousVersion || compareSemver(diskVer, previousVersion) < 0)) {
+      previousVersion = diskVer;
+    }
 
     for (const legacyName of server.legacySkillNames || []) {
       const legacyDir = path.join(root, legacyName);
@@ -191,11 +209,15 @@ export async function installSkill({
   };
   await writeManifest(home, nextManifest);
 
+  const isUpgrade = Boolean(
+    !allPresentAndMatching && previousVersion && compareSemver(version, previousVersion) > 0,
+  );
   return {
     skill: server.skillName,
     product: server.id || "all",
-    action: allPresentAndMatching ? "up_to_date" : "installed",
+    action: allPresentAndMatching ? "up_to_date" : isUpgrade ? "upgraded" : "installed",
     version,
+    ...(isUpgrade ? { previousVersion } : {}),
     checksum,
     targets,
     legacyRemoved,
@@ -261,18 +283,27 @@ export async function uninstallSkill({ clients, home = homedir(), server = POZOO
   };
 }
 
-export async function inspectInstalledSkill({ clients, home = homedir(), server = POZOO_SERVER }) {
+export async function inspectInstalledSkill({
+  clients,
+  home = homedir(),
+  server = POZOO_SERVER,
+  targetVersion = PACKAGE_VERSION,
+}) {
   const manifest = await readManifest(home);
   const recorded = getRecordedSkillEntry(manifest, server.skillName);
   const clientStates = {};
+  const diskVersions = [];
 
   for (const client of clients) {
     const root = getSkillInstallRoot(client, home);
     const destDir = path.join(root, server.skillName);
     let installed = false;
+    let diskVersion = null;
     try {
       await fs.access(path.join(destDir, "SKILL.md"));
       installed = true;
+      diskVersion = await readSkillFrontmatterVersion(destDir);
+      if (diskVersion) diskVersions.push(diskVersion);
     } catch {
       installed = false;
     }
@@ -288,13 +319,31 @@ export async function inspectInstalledSkill({ clients, home = homedir(), server 
       }
     }
 
-    clientStates[client] = { installed, path: destDir, legacySkills: legacy };
+    const outdated = Boolean(installed && diskVersion && compareSemver(diskVersion, targetVersion) < 0);
+    clientStates[client] = {
+      installed,
+      version: diskVersion,
+      outdated,
+      path: destDir,
+      legacySkills: legacy,
+    };
   }
+
+  let lowestInstalled = null;
+  for (const v of diskVersions) {
+    if (!lowestInstalled || compareSemver(v, lowestInstalled) < 0) {
+      lowestInstalled = v;
+    }
+  }
+  const installedVersion = lowestInstalled || recorded?.version || null;
+  const anyOutdated = Object.values(clientStates).some((c) => c.outdated);
 
   return {
     skill: server.skillName,
     product: server.id || "all",
     recordedVersion: recorded?.version || null,
+    installedVersion,
+    outdated: anyOutdated,
     clients: clientStates,
   };
 }

@@ -9,9 +9,38 @@ import {
   resolveClients,
   resolveProduct,
 } from "./constants.mjs";
-import { inspectInstalledSkill, installSkill, uninstallSkill } from "./install-skill.mjs";
+import { compareSemver, inspectInstalledSkill, installSkill, uninstallSkill } from "./install-skill.mjs";
 import { verifyRemoteMcpOAuth } from "./mcp-check.mjs";
 import { formatPrettyEvent, watchSourcingCase } from "./watch.mjs";
+
+const NPM_LATEST_URL = "https://registry.npmjs.org/pozoo/latest";
+
+async function fetchLatestNpmVersion({ fetchImpl = globalThis.fetch, timeoutMs = 1800 } = {}) {
+  if (typeof fetchImpl !== "function") return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetchImpl(NPM_LATEST_URL, {
+      headers: { accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!resp || !resp.ok) return null;
+    const data = await resp.json();
+    const ver = typeof data?.version === "string" ? data.version.trim() : "";
+    return /^\d+\.\d+\.\d+$/.test(ver) ? ver : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function buildUpdateCommand(server) {
+  const id = server?.id || "all";
+  return id === "all"
+    ? "npx --prefer-online -y pozoo@latest setup"
+    : `npx --prefer-online -y pozoo@latest setup --product ${id}`;
+}
 
 function parseArgs(argv) {
   const positionals = [];
@@ -216,7 +245,11 @@ export async function runPozooCli(
       for (const c of configured) {
         lines.push(`  [MCP]   ${c.client.padEnd(7)} -> ${c.server.name} (${c.server.url}) in ${c.path}`);
       }
-      lines.push(`  [Skill] ${skill.skill.padEnd(14)} -> ${skill.action} (v${skill.version || skill.installedVersion})`);
+      const skillVerNote =
+        skill.action === "upgraded" && skill.previousVersion
+          ? `v${skill.previousVersion} -> v${skill.version}`
+          : `v${skill.version || skill.installedVersion}`;
+      lines.push(`  [Skill] ${skill.skill.padEnd(14)} -> ${skill.action} (${skillVerNote})`);
       lines.push("", "Next step — sign in via OAuth 2.1 (6-digit Email OTP):");
       if (clients.includes("codex")) {
         lines.push(`  • Codex: ${activeServer.loginHint}`);
@@ -252,26 +285,42 @@ export async function runPozooCli(
     }
 
     if (cmd === "status") {
-      const clientConfigs = await inspectClientConfigs({ clients, home, server: activeServer });
-      const installedSkill = await inspectInstalledSkill({ clients, home, server: activeServer });
+      let latestNpmVersion = null;
       let remote = null;
       if (!flags["skip-verify"]) {
-        try {
-          remote = await verifyRemoteMcpOAuth(activeServer.mcpUrl, { fetchImpl });
-        } catch (err) {
-          remote = {
+        const [remoteOutcome, npmVer] = await Promise.all([
+          verifyRemoteMcpOAuth(activeServer.mcpUrl, { fetchImpl }).catch((err) => ({
             mcpUrl: activeServer.mcpUrl,
             ok: false,
             error: err instanceof Error ? err.message : String(err),
-          };
-        }
+          })),
+          fetchLatestNpmVersion({ fetchImpl }),
+        ]);
+        remote = remoteOutcome;
+        latestNpmVersion = npmVer;
       }
+
+      const targetVersion =
+        latestNpmVersion && compareSemver(latestNpmVersion, PACKAGE_VERSION) > 0
+          ? latestNpmVersion
+          : PACKAGE_VERSION;
+      const clientConfigs = await inspectClientConfigs({ clients, home, server: activeServer });
+      const installedSkill = await inspectInstalledSkill({
+        clients,
+        home,
+        server: activeServer,
+        targetVersion,
+      });
+
+      const cliOutdated = Boolean(latestNpmVersion && compareSemver(PACKAGE_VERSION, latestNpmVersion) < 0);
+      const updateAvailable = Boolean(cliOutdated || installedSkill.outdated);
+      const updateCommand = buildUpdateCommand(activeServer);
 
       const installedProducts = {};
       if (!hasExplicitProduct && !server) {
         for (const [pid, prod] of Object.entries(PRODUCTS)) {
           const cfgs = await inspectClientConfigs({ clients, home, server: prod });
-          const sk = await inspectInstalledSkill({ clients, home, server: prod });
+          const sk = await inspectInstalledSkill({ clients, home, server: prod, targetVersion });
           const anyConfigured = Object.values(cfgs).some((c) => c.configured);
           const anySkill = Object.values(sk.clients).some((c) => c.installed);
           if (anyConfigured || anySkill) {
@@ -291,6 +340,12 @@ export async function runPozooCli(
         product: activeServer.id || "all",
         serverName: activeServer.serverName,
         version: PACKAGE_VERSION,
+        cliVersion: PACKAGE_VERSION,
+        installedSkillVersion: installedSkill.installedVersion,
+        latestVersion: targetVersion,
+        npmLatestVersion: latestNpmVersion,
+        updateAvailable,
+        updateCommand,
         registryId: activeServer.registryId,
         clients: clientConfigs,
         skill: installedSkill,
@@ -300,13 +355,28 @@ export async function runPozooCli(
       if (asJson) {
         return { exitCode: 0, text: JSON.stringify(payload, null, 2) };
       }
-      const lines = [`${activeServer.title} v${PACKAGE_VERSION} Status (${activeServer.serverName} -> ${activeServer.mcpUrl})`, ""];
+      const lines = [
+        `${activeServer.title} Status (${activeServer.serverName} -> ${activeServer.mcpUrl})`,
+        `  CLI Version:     v${PACKAGE_VERSION}${latestNpmVersion ? ` (npm latest: v${latestNpmVersion})` : ""}`,
+        `  Installed Skill: ${installedSkill.installedVersion ? `v${installedSkill.installedVersion}` : "not-set"}${updateAvailable ? `  [Update available -> v${targetVersion}]` : "  (up to date)"}`,
+        "",
+      ];
       for (const client of clients) {
         const st = clientConfigs[client];
-        const skillInstalled = installedSkill.clients[client]?.installed;
+        const sk = installedSkill.clients[client];
+        const skillLabel = !sk?.installed
+          ? "not-set"
+          : sk.outdated && sk.version
+            ? `installed (v${sk.version} -> update to v${targetVersion})`
+            : sk.version
+              ? `installed (v${sk.version})`
+              : "installed";
         lines.push(
-          `  ${client.padEnd(7)} MCP=${st.configured ? (st.matchesCurrent ? "configured" : `custom(${st.url})`) : "not-set"} | Skill=${skillInstalled ? "installed" : "not-set"}`,
+          `  ${client.padEnd(7)} MCP=${st.configured ? (st.matchesCurrent ? "configured" : `custom(${st.url})`) : "not-set"} | Skill=${skillLabel}`,
         );
+      }
+      if (updateAvailable) {
+        lines.push("", `  [Update] Run: ${updateCommand}`);
       }
       const siblingIds = Object.keys(installedProducts).filter((id) => id !== (activeServer.id || "all"));
       if (siblingIds.length > 0) {

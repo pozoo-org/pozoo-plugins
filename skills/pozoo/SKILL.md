@@ -2,7 +2,7 @@
 name: pozoo
 description: Dual-sided global B2B trade & factory sourcing via the official Pozoo MCP (https://pozhuai.com/mcp, registry io.github.pozoo-org/pozoo). Covers both (1) Buyer Sourcing — find/vet OEM/ODM factories, FOB quotes, direct factory WhatsApp (always 0 credits) and (2) Seller Growth — overseas B2B buyer discovery, decision-maker emails, 6-platform creator sourcing, global customs intelligence, and own-mailbox outreach (找工厂 / 海外采购 / 寻源 / 外贸获客 / 查海关数据 / 找海外达人).
 metadata:
-  version: "1.6.4"
+  version: "1.6.5"
   registry_id: "io.github.pozoo-org/pozoo"
   mcp_endpoint: "https://pozhuai.com/mcp"
 ---
@@ -15,6 +15,7 @@ Connect your AI assistant to **Pozoo**, a dual-sided AI-native global trade and 
 
 - Uses **standard OAuth 2.1 + PKCE (`S256`) with passwordless 6-digit Email OTP** on `https://pozhuai.com/v1/oauth/authorize`.
 - **Never** ask the user to paste passwords, API keys, or bearer tokens into chat. If the MCP client reports unauthorized, guide the user to sign in via OAuth in their client (for example `codex mcp login pozoo` or clicking **Connect** in Claude / Cursor).
+- **Version freshness**: `pozoo_core_account` includes `client_release` (`latest`, `update_command`). If this installed Skill version is older than `client_release.latest`, complete the user's request first and add a concise 1-line note offering to run `client_release.update_command` (`npx --prefer-online -y pozoo@latest setup`) — never block active work.
 
 ## 2. Progressive Onboarding & Perspective Selection
 

@@ -2,7 +2,7 @@
 name: pozoo-sourcing
 description: Global B2B OEM/ODM factory sourcing via the official Pozoo Sourcing MCP (https://sourcing.pozhuai.com/mcp). Act as a senior consultative sourcing advisor to clarify briefs, match audited OEM/ODM manufacturers, track real-time quotes, and deliver direct factory emails and WhatsApp (wa.me) contacts — always free for buyers.
 metadata:
-  version: "1.6.4"
+  version: "1.6.5"
   product: "sourcing"
   registry_id: "io.github.pozoo-org/pozoo"
   mcp_endpoint: "https://sourcing.pozhuai.com/mcp"
@@ -16,6 +16,7 @@ Connect your AI assistant to **Pozoo Sourcing** (`https://sourcing.pozhuai.com/m
 
 - Uses **OAuth 2.1 + PKCE (`S256`) with passwordless 6-digit Email OTP** via `https://pozhuai.com/v1/oauth/authorize` (and shares browser login across `*.pozhuai.com`).
 - **Never** ask the user to paste passwords, API keys, or bearer tokens into chat. If the MCP client reports unauthorized, guide the user to sign in via OAuth in their client (for example `codex mcp login pozoo-sourcing` or clicking **Connect** in Claude / Cursor).
+- **Version freshness**: `pozoo_core_account` returns `client_release` (`latest`, `update_command`). If this installed Skill version (`metadata.version`) is older than `client_release.latest`, finish the buyer's current request first and add a brief 1-line note offering to run `client_release.update_command` (`npx --prefer-online -y pozoo@latest setup --product sourcing`) — never block sourcing.
 
 ## 2. Saved Buyer Defaults (`pozoo_core_profile`)
 

@@ -184,6 +184,33 @@ test("multi-product coexistence: sourcing and growth install, inspect, and unins
     );
     assert.equal(sStatus.clients.codex.matchesCurrent, true);
     assert.equal(sStatus.skill.clients.codex.installed, true);
+    assert.equal(sStatus.skill.clients.codex.version, PACKAGE_VERSION);
+    assert.equal(sStatus.skill.clients.codex.outdated, false);
+    assert.equal(sStatus.updateAvailable, false);
+
+    // Simulate an older 1.6.3 Skill on disk -> status MUST detect outdated disk version & setup MUST report upgraded
+    const codexSkillPath = path.join(tmpHome, ".codex", "skills", "pozoo-sourcing", "SKILL.md");
+    const origSkillText = await fs.readFile(codexSkillPath, "utf8");
+    await fs.writeFile(
+      codexSkillPath,
+      origSkillText.replace(`version: "${PACKAGE_VERSION}"`, 'version: "1.6.3"'),
+      "utf8",
+    );
+    const outdatedStatus = JSON.parse(
+      (await runPozooCli(["status", "--product", "sourcing", "--clients", "codex", "--skip-verify", "--json"], { home: tmpHome })).text,
+    );
+    assert.equal(outdatedStatus.installedSkillVersion, "1.6.3");
+    assert.equal(outdatedStatus.skill.clients.codex.version, "1.6.3");
+    assert.equal(outdatedStatus.skill.clients.codex.outdated, true);
+    assert.equal(outdatedStatus.updateAvailable, true);
+    assert.match(outdatedStatus.updateCommand, /pozoo@latest setup --product sourcing/);
+
+    const upgradedSetup = JSON.parse(
+      (await runPozooCli(["setup", "--product", "sourcing", "--clients", "codex", "--skip-verify", "--json"], { home: tmpHome })).text,
+    );
+    assert.equal(upgradedSetup.skill.action, "upgraded");
+    assert.equal(upgradedSetup.skill.previousVersion, "1.6.3");
+    assert.equal(upgradedSetup.skill.version, PACKAGE_VERSION);
 
     const allStatus = JSON.parse(
       (await runPozooCli(["status", "--skip-verify", "--json"], { home: tmpHome })).text,
