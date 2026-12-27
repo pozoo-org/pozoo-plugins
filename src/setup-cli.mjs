@@ -93,7 +93,7 @@ export function formatHelp() {
     "  pozoo setup [--product sourcing|growth|all] [--clients codex,claude,cursor] [--skip-verify] [--force] [--json]",
     "  pozoo prepare [--product sourcing|growth|all] [--clients codex,claude,cursor] [--force] [--json]",
     "  pozoo status [--product sourcing|growth|all] [--clients codex,claude,cursor] [--skip-verify] [--json]",
-    "  pozoo watch <case_id> [--since-seq N] [--max-events N | --follow] [--timeout SEC] [--role specialist|all] [--pretty] [--quiet]",
+    "  pozoo watch <case_id> [--since-seq N] [--since-brief-revision N] [--max-events N | --follow] [--timeout SEC] [--role specialist|all] [--pretty] [--quiet]",
     "  pozoo uninstall [--product sourcing|growth|all] [--clients codex,claude,cursor] [--json]",
     "",
     "Products (strictly isolated remote MCP + dedicated Skill, coexist cleanly):",
@@ -160,6 +160,8 @@ export async function runPozooCli(
       const pretty = Boolean(flags.pretty);
       const quiet = Boolean(flags.quiet || flags.q);
       const sinceSeq = flags["since-seq"] !== undefined ? Number(flags["since-seq"]) : 0;
+      const sinceBriefRevision =
+        flags["since-brief-revision"] !== undefined ? Number(flags["since-brief-revision"]) : 0;
       const maxEvents =
         flags["max-events"] !== undefined ? Number(flags["max-events"]) : follow ? 0 : 1;
       const timeoutSec = flags.timeout !== undefined ? Number(flags.timeout) : 1800;
@@ -178,6 +180,7 @@ export async function runPozooCli(
       await watchSourcingCase({
         caseId,
         sinceSeq,
+        sinceBriefRevision,
         maxEvents,
         timeoutSec,
         role,

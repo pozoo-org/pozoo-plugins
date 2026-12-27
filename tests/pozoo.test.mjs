@@ -445,3 +445,66 @@ test("pozoo watch emits clean timeout NDJSON on --timeout and formats --pretty o
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("pozoo watch forwards --since-brief-revision and formats brief_updated events", async () => {
+  const caseId = "case_briefrev1234567890abcd";
+  const seenParams = [];
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    if (url.pathname === `/v1/sourcing/track/${caseId}/stream`) {
+      seenParams.push({
+        sinceSeq: url.searchParams.get("since_seq"),
+        sinceBriefRev: url.searchParams.get("since_brief_revision"),
+        role: url.searchParams.get("role"),
+      });
+      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+      res.write(`event: ready\ndata: ${JSON.stringify({ event: "ready", case_id: caseId, last_seq: 1, brief_revision: 2 })}\n\n`);
+      res.write(
+        `event: brief_updated\ndata: ${JSON.stringify({
+          event: "brief_updated",
+          case_id: caseId,
+          seq: 1,
+          brief_revision: 2,
+          status: "received",
+          updated_fields: ["price_unit", "specs_and_certs"],
+          action_hint: "Refresh the brief summary.",
+        })}\n\n`,
+      );
+      res.write(`event: done\ndata: ${JSON.stringify({ event: "done", reason: "max_events", case_id: caseId, last_seq: 1, brief_revision: 2, delivered: 1 })}\n\n`);
+      res.end();
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const res = await runPozooCli([
+      "watch",
+      caseId,
+      "--since-seq",
+      "1",
+      "--since-brief-revision",
+      "1",
+      "--role",
+      "all",
+      "--max-events",
+      "1",
+      "--pretty",
+      "--base-url",
+      baseUrl,
+    ]);
+    assert.equal(res.exitCode, 0);
+    assert.equal(seenParams.length, 1);
+    assert.equal(seenParams[0].sinceBriefRev, "1");
+    assert.equal(seenParams[0].role, "all");
+    assert.match(res.text, /\[brief_updated #1 rev=2 \[received\]\]/);
+    assert.match(res.text, /Updated fields: price_unit, specs_and_certs/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

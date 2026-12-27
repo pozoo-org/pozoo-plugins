@@ -12,8 +12,15 @@ export function isValidCaseId(value) {
 export function formatPrettyEvent(event) {
   const kind = event?.event || "update";
   const seq = event?.seq !== undefined ? ` #${event.seq}` : "";
+  const rev =
+    kind === "brief_updated" && event?.brief_revision !== undefined
+      ? ` rev=${event.brief_revision}`
+      : "";
   const status = event?.status ? ` [${event.status}]` : "";
-  const lines = [`[${kind}${seq}${status}] case=${event?.case_id || ""}`];
+  const lines = [`[${kind}${seq}${rev}${status}] case=${event?.case_id || ""}`];
+  if (Array.isArray(event?.updated_fields) && event.updated_fields.length > 0) {
+    lines.push(`  Updated fields: ${event.updated_fields.join(", ")}`);
+  }
   if (event?.message?.content) {
     lines.push(`  ${String(event.message.content).trim()}`);
   }
@@ -87,6 +94,7 @@ function createAbortLink(parentSignal, chunkTimeoutMs) {
 export async function watchSourcingCase({
   caseId,
   sinceSeq = 0,
+  sinceBriefRevision = 0,
   maxEvents = 1,
   timeoutSec = 1800,
   role = "specialist",
@@ -114,6 +122,10 @@ export async function watchSourcingCase({
   }
 
   let cursorSeq = Math.max(0, Number.isFinite(Number(sinceSeq)) ? Math.floor(Number(sinceSeq)) : 0);
+  let cursorBriefRev = Math.max(
+    0,
+    Number.isFinite(Number(sinceBriefRevision)) ? Math.floor(Number(sinceBriefRevision)) : 0,
+  );
   const targetEvents = Math.max(0, Number.isFinite(Number(maxEvents)) ? Math.floor(Number(maxEvents)) : 1);
   const totalTimeoutMs =
     Number.isFinite(Number(timeoutSec)) && Number(timeoutSec) > 0
@@ -128,7 +140,15 @@ export async function watchSourcingCase({
 
   while (!signal?.aborted) {
     if (targetEvents > 0 && delivered >= targetEvents) {
-      return { ok: true, reason: "max_events", caseId: cleanCaseId, lastSeq: cursorSeq, delivered, events };
+      return {
+        ok: true,
+        reason: "max_events",
+        caseId: cleanCaseId,
+        lastSeq: cursorSeq,
+        briefRevision: cursorBriefRev,
+        delivered,
+        events,
+      };
     }
 
     let chunkSec = Math.max(1, Math.min(Number(serverChunkSec) || MAX_SERVER_CHUNK_SEC, MAX_SERVER_CHUNK_SEC));
@@ -139,11 +159,20 @@ export async function watchSourcingCase({
           event: "timeout",
           case_id: cleanCaseId,
           last_seq: cursorSeq,
+          brief_revision: cursorBriefRev,
           delivered,
           track_url: `${cleanBase}/track/${cleanCaseId}`,
         };
         onEvent(timeoutEvent);
-        return { ok: true, reason: "timeout", caseId: cleanCaseId, lastSeq: cursorSeq, delivered, events };
+        return {
+          ok: true,
+          reason: "timeout",
+          caseId: cleanCaseId,
+          lastSeq: cursorSeq,
+          briefRevision: cursorBriefRev,
+          delivered,
+          events,
+        };
       }
       chunkSec = Math.max(1, Math.min(chunkSec, Math.ceil(remainingMs / 1000)));
     }
@@ -153,6 +182,9 @@ export async function watchSourcingCase({
       role: cleanRole,
       timeout: String(chunkSec),
     });
+    if (cursorBriefRev > 0) {
+      params.set("since_brief_revision", String(cursorBriefRev));
+    }
     if (targetEvents > 0) {
       params.set("max_events", String(Math.max(1, targetEvents - delivered)));
     }
@@ -227,6 +259,9 @@ export async function watchSourcingCase({
         }
 
         if (evName === "ready") {
+          if (Number.isFinite(Number(data?.brief_revision)) && cursorBriefRev === 0) {
+            cursorBriefRev = Math.max(0, Math.floor(Number(data.brief_revision)));
+          }
           if (!announcedReady) {
             announcedReady = true;
             onStatus(
@@ -241,14 +276,20 @@ export async function watchSourcingCase({
           if (Number.isFinite(Number(data?.last_seq))) {
             cursorSeq = Math.max(cursorSeq, Number(data.last_seq));
           }
+          if (Number.isFinite(Number(data?.brief_revision))) {
+            cursorBriefRev = Math.max(cursorBriefRev, Number(data.brief_revision));
+          }
           return;
         }
 
         if (evId && /^\d+$/.test(evId)) {
           cursorSeq = Math.max(cursorSeq, Number(evId));
         }
-        if (Number.isFinite(Number(data?.seq))) {
+        if (evName !== "brief_updated" && Number.isFinite(Number(data?.seq))) {
           cursorSeq = Math.max(cursorSeq, Number(data.seq));
+        }
+        if (Number.isFinite(Number(data?.brief_revision))) {
+          cursorBriefRev = Math.max(cursorBriefRev, Number(data.brief_revision));
         }
 
         delivered += 1;
@@ -314,7 +355,15 @@ export async function watchSourcingCase({
       }
 
       if (targetEvents > 0 && delivered >= targetEvents) {
-        return { ok: true, reason: "max_events", caseId: cleanCaseId, lastSeq: cursorSeq, delivered, events };
+        return {
+          ok: true,
+          reason: "max_events",
+          caseId: cleanCaseId,
+          lastSeq: cursorSeq,
+          briefRevision: cursorBriefRev,
+          delivered,
+          events,
+        };
       }
 
       // Clean chunk rotation from server timeout: immediately reconnect without error backoff.
