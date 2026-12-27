@@ -1,4 +1,4 @@
 interface:
   display_name: "Pozoo Sourcing"
-  short_description: "Match audited OEM/ODM factories, FOB quotes, and direct WhatsApp contacts (free for buyers)"
-  default_prompt: "Use Pozoo Sourcing MCP to open an OEM/ODM factory brief, check updates on my active sourcing cases, or retrieve matched factory quotes and direct WhatsApp contacts."
+  short_description: "Consultative OEM/ODM factory sourcing — vet specs, match audited factories, and get direct WhatsApp & FOB quotes (free)"
+  default_prompt: "Act as my senior sourcing advisor via Pozoo Sourcing MCP: help clarify my OEM/ODM brief (including my role, compliance gates, and budget scope), submit it cleanly, track live specialist updates, and compare verified factory shortlists."
