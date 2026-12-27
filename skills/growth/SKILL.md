@@ -2,7 +2,7 @@
 name: pozoo-growth
 description: AI export growth & overseas customer discovery via the official Pozoo Growth MCP (https://pozhuai.com/mcp/growth). Discover verified overseas B2B buyers and decision-maker emails, run 6-platform creator research (TikTok/Instagram/YouTube/Reddit/Threads/Twitch), query global customs importers and bills of lading, and manage own-mailbox 1-to-1 outreach (外贸获客 / 开发海外客户 / 查海关数据 / 找海外达人 / 找决策人邮箱).
 metadata:
-  version: "2.0.0"
+  version: "2.0.1"
   product: "growth"
   registry_id: "io.github.pozoo-org/pozoo"
   mcp_endpoint: "https://pozhuai.com/mcp/growth"
@@ -16,7 +16,7 @@ Connect your AI assistant to **Pozoo Growth** (`https://pozhuai.com/mcp/growth`)
 
 - Uses **OAuth 2.1 + PKCE (`S256`) with passwordless 6-digit Email OTP** on `https://pozhuai.com/v1/oauth/authorize` (and shares browser login across `*.pozhuai.com`).
 - **Never** ask the user to paste passwords, API keys, or bearer tokens into chat. If the MCP client reports unauthorized, guide the user to sign in via OAuth in their client (for example `codex mcp login pozoo-growth` or clicking **Connect** in Claude / Cursor).
-- **Version freshness**: `pozoo_core_profile` and `pozoo_core_account` include `client_release` (`latest`, `update_command`). If this installed Skill version is older than `client_release.latest`, finish the current request first and add a brief 1-line note offering to run `client_release.update_command` (`npx --prefer-online -y pozoo@latest setup --product growth`) — never block work.
+- **Version freshness**: `pozoo_core_profile` and `pozoo_core_account` include `client_release` (`latest`, `minimum`, `update_command`). If this installed Skill version is below `client_release.minimum` or hits `unknown_tool`, run `client_release.update_command` (`npx --prefer-online -y pozoo@latest setup --product growth`) and refresh `tools/list` **first** before retrying; if it is at least `client_release.minimum` but older than `client_release.latest`, finish the current request first and add a brief 1-line note offering to run `client_release.update_command` — never block work.
 
 ## 2. Saved Exporter Defaults (`pozoo_core_profile`)
 

@@ -2,7 +2,7 @@
 name: pozoo-sourcing
 description: Global B2B OEM/ODM factory sourcing via the official Pozoo Sourcing MCP (https://sourcing.pozhuai.com/mcp). Act as a senior consultative sourcing advisor to clarify briefs, match audited OEM/ODM manufacturers, track real-time quotes, and deliver direct factory emails and WhatsApp (wa.me) contacts — always free for buyers.
 metadata:
-  version: "2.0.0"
+  version: "2.0.1"
   product: "sourcing"
   registry_id: "io.github.pozoo-org/pozoo"
   mcp_endpoint: "https://sourcing.pozhuai.com/mcp"
@@ -16,7 +16,7 @@ Connect your AI assistant to **Pozoo Sourcing** (`https://sourcing.pozhuai.com/m
 
 - Uses **OAuth 2.1 + PKCE (`S256`) with passwordless 6-digit Email OTP** via `https://pozhuai.com/v1/oauth/authorize` (and shares browser login across `*.pozhuai.com`).
 - **Never** ask the user to paste passwords, API keys, or bearer tokens into chat. If the MCP client reports unauthorized, guide the user to sign in via OAuth in their client (for example `codex mcp login pozoo-sourcing` or clicking **Connect** in Claude / Cursor).
-- **Version freshness**: `pozoo_core_profile`, `pozoo_buyer_cases`, and `pozoo_core_account` all return `client_release` (`latest`, `update_command`). If this installed Skill version (`metadata.version`) is older than `client_release.latest`, finish the buyer's current request first and add a brief 1-line note offering to run `client_release.update_command` (`npx --prefer-online -y pozoo@latest setup --product sourcing`) — never block sourcing.
+- **Version freshness**: `pozoo_core_profile`, `pozoo_buyer_cases`, and `pozoo_core_account` all return `client_release` (`latest`, `minimum`, `update_command`). If this installed Skill version (`metadata.version`) is below `client_release.minimum` or you encounter `unknown_tool` / `replaced_by`, run `client_release.update_command` (`npx --prefer-online -y pozoo@latest setup --product sourcing`) and refresh `tools/list` **first** before retrying with the active tools (`pozoo_buyer_cases`, `pozoo_buyer_brief`, `pozoo_buyer_case`). If it is at least `client_release.minimum` but older than `client_release.latest`, finish the buyer's current request first and add a brief 1-line note offering to run `client_release.update_command` — never block sourcing.
 
 ## 2. Saved Buyer Defaults (`pozoo_core_profile`)
 
@@ -39,9 +39,9 @@ Reuse the buyer's saved sourcing defaults across sessions so returning inquiries
 
 | Tool | Purpose |
 |---|---|
-| `pozoo_buyer_cases` | List factory sourcing cases under the signed-in account in immutable creation order (up to 50 per call, stable `next_cursor`) |
+| `pozoo_buyer_cases` | List factory sourcing cases under the signed-in account in immutable creation order (up to 50 per call, stable `next_cursor`; `total` is the live count — paginate strictly via `has_more` + `next_cursor`, and on `invalid_cursor` clear cursor, restart from page 1, and deduplicate by `case_id`) |
 | `pozoo_buyer_brief` | Submit a new OEM/ODM sourcing brief (omit `case_id`) OR refine specs, MOQ/FOB, compliance, and commercial context on an existing case (pass `case_id`, idempotent) |
-| `pozoo_buyer_case` | Unified case workspace: read the complete live brief, message thread, AND published unredacted factory dossiers (`wa.me` links, direct emails) in ONE call — or pass `message`/`attachments` (≤ 2 MiB each, up to 5 files, retry-safe `idempotency_key`) to reply, or `wait_seconds` (0–25) to short-wait |
+| `pozoo_buyer_case` | Unified case workspace: read `case` (complete live brief), message thread, AND published unredacted factory dossiers (`wa.me` links, direct emails) in ONE call — or pass `message`/`attachments` (≤ 2 MiB each, up to 5 files, retry-safe `idempotency_key`; `seq` is this message's seq while `last_seq` is the case's latest seq) to reply, or `wait_seconds` (0–25) to short-wait |
 
 ## 4. Consultative Sourcing Discovery (Senior Advisor Flow)
 
