@@ -508,3 +508,37 @@ test("pozoo watch forwards --since-brief-revision and formats brief_updated even
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("pozoo setup distinguishes authenticated, not_logged_in, and unknown Codex OAuth states", async () => {
+  const tmpHome = await fs.mkdtemp(path.join(os.tmpdir(), "pozoo-auth-state-"));
+  try {
+    const authRes = await runPozooCli(
+      ["setup", "--product", "sourcing", "--clients", "codex", "--skip-verify"],
+      { home: tmpHome, codexAuthDetector: async () => "authenticated" },
+    );
+    assert.equal(authRes.exitCode, 0);
+    assert.match(authRes.text, /already authenticated/i);
+    assert.doesNotMatch(authRes.text, /codex mcp login pozoo-sourcing/);
+
+    const loginRes = await runPozooCli(
+      ["setup", "--product", "sourcing", "--clients", "codex", "--skip-verify"],
+      { home: tmpHome, codexAuthDetector: async () => "not_logged_in" },
+    );
+    assert.equal(loginRes.exitCode, 0);
+    assert.match(loginRes.text, /codex mcp login pozoo-sourcing/);
+    assert.match(loginRes.text, /6-digit Email OTP/);
+
+    const unknownJson = JSON.parse(
+      (
+        await runPozooCli(
+          ["setup", "--product", "sourcing", "--clients", "codex", "--skip-verify", "--json"],
+          { home: tmpHome, codexAuthDetector: async () => "unknown" },
+        )
+      ).text,
+    );
+    assert.equal(unknownJson.authStatus.codex, "unknown");
+    assert.match(unknownJson.nextSteps.codex, /codex mcp login pozoo-sourcing/);
+  } finally {
+    await fs.rm(tmpHome, { recursive: true, force: true });
+  }
+});

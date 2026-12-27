@@ -1,4 +1,7 @@
+import { execFile } from "node:child_process";
 import { homedir } from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
 
 import { configureClients, inspectClientConfigs, uninstallClientConfigs } from "./configure.mjs";
 import {
@@ -13,7 +16,32 @@ import { compareSemver, inspectInstalledSkill, installSkill, uninstallSkill } fr
 import { verifyRemoteMcpOAuth } from "./mcp-check.mjs";
 import { formatPrettyEvent, watchSourcingCase } from "./watch.mjs";
 
+const execFileAsync = promisify(execFile);
 const NPM_LATEST_URL = "https://registry.npmjs.org/pozoo/latest";
+
+export async function detectCodexAuthStatus({ serverName, home = homedir() } = {}) {
+  if (!serverName) return "unknown";
+  if (path.resolve(String(home)) !== path.resolve(homedir())) {
+    return "unknown";
+  }
+  try {
+    const { stdout } = await execFileAsync("codex", ["mcp", "list", "--json"], {
+      timeout: 2500,
+      windowsHide: true,
+      maxBuffer: 2 * 1024 * 1024,
+    });
+    const parsed = JSON.parse(stdout);
+    if (!Array.isArray(parsed)) return "unknown";
+    const match = parsed.find((entry) => entry && entry.name === serverName);
+    if (!match) return "not_logged_in";
+    const raw = String(match.auth_status || "").trim().toLowerCase();
+    if (raw === "o_auth" || raw === "bearer_token") return "authenticated";
+    if (raw === "not_logged_in") return "not_logged_in";
+    return "unknown";
+  } catch {
+    return "unknown";
+  }
+}
 
 async function fetchLatestNpmVersion({ fetchImpl = globalThis.fetch, timeoutMs = 1800 } = {}) {
   if (typeof fetchImpl !== "function") return null;
@@ -121,6 +149,7 @@ export async function runPozooCli(
     home = homedir(),
     fetchImpl = globalThis.fetch,
     server = null,
+    codexAuthDetector = detectCodexAuthStatus,
     writeStdout = null,
     writeStderr = null,
     signal = undefined,
@@ -219,6 +248,19 @@ export async function runPozooCli(
         server: activeServer,
       });
 
+      const authStatus = {};
+      if (clients.includes("codex") && typeof codexAuthDetector === "function") {
+        authStatus.codex = await codexAuthDetector({ serverName: activeServer.serverName, home });
+      }
+      if (clients.includes("claude")) authStatus.claude = "unknown";
+      if (clients.includes("cursor")) authStatus.cursor = "unknown";
+
+      const codexAuth = authStatus.codex || "unknown";
+      const codexNextStep =
+        codexAuth === "authenticated"
+          ? "Already authenticated via OAuth (no re-login needed)."
+          : activeServer.loginHint;
+
       const payload = {
         ok: true,
         command: "setup",
@@ -231,8 +273,9 @@ export async function runPozooCli(
         verification,
         configured,
         skill,
+        authStatus,
         nextSteps: {
-          codex: activeServer.loginHint,
+          codex: codexNextStep,
           claudeOrCursor: `Open Claude / Cursor and click Connect for "${activeServer.serverName}" (${activeServer.mcpUrl})`,
         },
       };
@@ -253,12 +296,26 @@ export async function runPozooCli(
           ? `v${skill.previousVersion} -> v${skill.version}`
           : `v${skill.version || skill.installedVersion}`;
       lines.push(`  [Skill] ${skill.skill.padEnd(14)} -> ${skill.action} (${skillVerNote})`);
-      lines.push("", "Next step — sign in via OAuth 2.1 (6-digit Email OTP):");
-      if (clients.includes("codex")) {
-        lines.push(`  • Codex: ${activeServer.loginHint}`);
-      }
-      if (clients.includes("claude") || clients.includes("cursor")) {
-        lines.push(`  • Claude / Cursor: reconnect "${activeServer.serverName}" and approve in browser`);
+      const needsCodexLogin = clients.includes("codex") && codexAuth !== "authenticated";
+      const hasGuiClient = clients.includes("claude") || clients.includes("cursor");
+      if (clients.includes("codex") && codexAuth === "authenticated") {
+        lines.push("", "OAuth status:");
+        lines.push(`  • Codex: already authenticated for "${activeServer.serverName}" (no re-login needed)`);
+        if (hasGuiClient) {
+          lines.push(`  • Claude / Cursor (if not yet connected): connect "${activeServer.serverName}" and approve in browser`);
+        }
+      } else if (needsCodexLogin || hasGuiClient) {
+        const heading =
+          codexAuth === "not_logged_in"
+            ? "Next step — sign in via OAuth 2.1 (6-digit Email OTP):"
+            : "Next step — sign in via OAuth 2.1 (if not already signed in):";
+        lines.push("", heading);
+        if (clients.includes("codex")) {
+          lines.push(`  • Codex: ${activeServer.loginHint}`);
+        }
+        if (hasGuiClient) {
+          lines.push(`  • Claude / Cursor: connect "${activeServer.serverName}" and approve in browser`);
+        }
       }
       return { exitCode: 0, text: lines.join("\n") };
     }
@@ -337,6 +394,13 @@ export async function runPozooCli(
         }
       }
 
+      const authStatus = {};
+      if (clients.includes("codex") && typeof codexAuthDetector === "function") {
+        authStatus.codex = await codexAuthDetector({ serverName: activeServer.serverName, home });
+      }
+      if (clients.includes("claude")) authStatus.claude = "unknown";
+      if (clients.includes("cursor")) authStatus.cursor = "unknown";
+
       const payload = {
         ok: true,
         command: "status",
@@ -351,6 +415,7 @@ export async function runPozooCli(
         updateCommand,
         registryId: activeServer.registryId,
         clients: clientConfigs,
+        authStatus,
         skill: installedSkill,
         ...(Object.keys(installedProducts).length > 0 ? { installedProducts } : {}),
         remote,
@@ -374,8 +439,9 @@ export async function runPozooCli(
             : sk.version
               ? `installed (v${sk.version})`
               : "installed";
+        const authTag = client === "codex" && authStatus.codex ? ` | Auth=${authStatus.codex}` : "";
         lines.push(
-          `  ${client.padEnd(7)} MCP=${st.configured ? (st.matchesCurrent ? "configured" : `custom(${st.url})`) : "not-set"} | Skill=${skillLabel}`,
+          `  ${client.padEnd(7)} MCP=${st.configured ? (st.matchesCurrent ? "configured" : `custom(${st.url})`) : "not-set"}${authTag} | Skill=${skillLabel}`,
         );
       }
       if (updateAvailable) {

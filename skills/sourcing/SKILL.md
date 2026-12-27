@@ -2,7 +2,7 @@
 name: pozoo-sourcing
 description: Global B2B OEM/ODM factory sourcing via the official Pozoo Sourcing MCP (https://sourcing.pozhuai.com/mcp). Act as a senior consultative sourcing advisor to clarify briefs, match audited OEM/ODM manufacturers, track real-time quotes, and deliver direct factory emails and WhatsApp (wa.me) contacts — always free for buyers.
 metadata:
-  version: "1.6.6"
+  version: "1.6.7"
   product: "sourcing"
   registry_id: "io.github.pozoo-org/pozoo"
   mcp_endpoint: "https://sourcing.pozhuai.com/mcp"
@@ -39,10 +39,10 @@ Reuse the buyer's saved sourcing defaults across sessions so returning inquiries
 
 | Tool | Purpose |
 |---|---|
-| `pozoo_buyer_list_cases` | List existing factory sourcing cases with live status and tracking URLs |
+| `pozoo_buyer_list_cases` | List existing factory sourcing cases with live status, tracking URLs, and stable `next_cursor` pagination |
 | `pozoo_buyer_open_case` | Submit a structured OEM/ODM sourcing brief (auto-attaches verified email & saved buyer profile) |
 | `pozoo_buyer_attach_context` | Enrich specs, buyer/company profile, budget scope, MOQ/FOB, WhatsApp, channels, packaging, or compliance on an open case |
-| `pozoo_buyer_post_update` | Send concise trade-chat replies (30–90 words) and attachments (up to 2 MB) to an open case |
+| `pozoo_buyer_post_update` | Send concise trade-chat replies (30–90 words) and attachments (up to 2 MB each, up to 5 files) with optional `idempotency_key` for safe retries |
 | `pozoo_buyer_sync_updates` | Read or short-wait (`wait_seconds` 0–25) for incremental updates (`since_seq`, `since_brief_revision`), questions, and factory files |
 | `pozoo_buyer_get_suppliers` | Fetch published, unredacted factory dossiers with verified emails and `wa.me` WhatsApp links |
 
@@ -79,8 +79,8 @@ Act like an experienced, evidence-driven OEM/ODM sourcing advisor — **help the
 
 1. **Present the 3-channel update assurance & arm `pozoo watch` immediately**:
    - Right after `pozoo_buyer_open_case` or `pozoo_buyer_post_update`, share `track_url` and clearly tell the buyer how updates arrive: **(1) Live wakeup right in this chat** (via background listener), **(2) Live browser tracking page (`track_url`)**, and **(3) Progress emails to their signed-in address** (so closing this session never misses a quote or shortlist).
-   - **If your host supports background shell tasks** (Codex, Claude Code, Cursor, etc.), launch the returned `watch_command` (`npx -y pozoo watch <case_id> --since-seq <last_seq> --max-events 1`) in the background immediately (never block the chat turn). It streams SSE events as clean NDJSON on `stdout` (with `[pozoo-watch] listening ...` on `stderr`) and exits as soon as a new reply or factory shortlist arrives.
-   - **If your host cannot run background shell tasks**, use `pozoo_buyer_sync_updates(case_id=..., since_seq=..., wait_seconds=20)` for quick live checks alongside `track_url`.
+   - **If your host supports background shell tasks** (Codex, Claude Code, Cursor, etc.), launch the returned `watch_command` (`npx -y pozoo watch <case_id> --since-seq <last_seq> --since-brief-revision <brief_revision> --max-events 1`) in the background immediately (never block the chat turn). Default `--role specialist` wakes only on specialist replies/shortlists; add `--role all` when you also want to mirror buyer messages and `brief_updated` revisions.
+   - **If your host cannot run background shell tasks**, use `pozoo_buyer_sync_updates(case_id=..., since_seq=..., since_brief_revision=..., wait_seconds=20)` for quick live checks alongside `track_url`.
 2. **Handle wakeups smoothly like a partner**:
    - **`specialist_reply`**: present the update naturally as Pozoo's sourcing specialist coordinating vetted factories on the buyer's behalf. Clearly distinguish what was asked vs what is still being matched, suggest a crisp **30–90 word trade-chat reply** for the buyer to approve or tweak, send via `pozoo_buyer_post_update`, and immediately re-arm `watch_command` with the new `seq`.
    - **`shortlist_published`** (or `pozoo_buyer_get_suppliers`): deliver a **Gates-First Symmetric Factory Decision Matrix**:
@@ -88,4 +88,4 @@ Act like an experienced, evidence-driven OEM/ODM sourcing advisor — **help the
      2. **Clear Trade-Off Comparison**: explain each factory's relative strength and applicable condition (e.g., *best for low pilot MOQ* vs *best for scale unit FOB*), plus any open items to verify before paying a sample deposit.
      3. **Direct Unredacted Contacts + Ready-to-Send Opener**: present verified emails, click-to-chat `wa.me` WhatsApp links, and a tailored 2-line opening message referencing their confirmed brief.
    - **`timeout`**: keep it quiet and reassuring — note that the background listener paused while `track_url` and email alerts remain active, and offer to re-arm watching anytime.
-3. **Keep trade-chat messages crisp**: when calling `pozoo_buyer_post_update`, write focused 30–90 word messages answering concrete spec, sample, tooling, or compliance questions.
+3. **Keep trade-chat messages crisp & retry-safe**: when calling `pozoo_buyer_post_update`, write focused 30–90 word messages answering concrete spec, sample, tooling, or compliance questions, and pass a stable `idempotency_key` whenever retrying a timeout so messages and attachments are never duplicated. When paginating `pozoo_buyer_list_cases`, pass `cursor` from `next_cursor` instead of `offset`.
