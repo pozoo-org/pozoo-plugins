@@ -4,19 +4,23 @@
 
 > [中文文档](./README.zh.md) · [Official MCP Registry (`io.github.pozoo-org/pozoo`)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pozoo-org%2Fpozoo/versions/latest) · [Buyer Sourcing](https://sourcing.pozhuai.com/mcp-setup) · [Export Growth](https://pozhuai.com/integrations/)
 
-- **One package, isolated product surfaces**: Install only the capability you need — `sourcing` (audited OEM/ODM factory matching), `growth` (overseas B2B buyer, creator & customs discovery), or `all` (unified dual-sided workspace). Multiple products coexist cleanly on the same machine.
+- **One package, isolated product surfaces**: Install only the capability you need — `sourcing` (audited OEM/ODM factory matching), `growth` (overseas B2B buyer, Brand Radar, creator & customs discovery), or `all` (unified dual-sided workspace). Multiple products coexist cleanly on the same machine.
 - **Centralized passwordless OAuth 2.1 + PKCE (`S256`)**: Sign in once with a 6-digit Email OTP on `https://pozhuai.com/v1/oauth/authorize` — no passwords, no API keys to copy.
 - **Dedicated Agent Skills**: Each product ships its own clean, zero-crosstalk `SKILL.md` (`pozoo-sourcing`, `pozoo-growth`, or `pozoo`).
 
 ---
 
-## Products & Endpoints
+## Products, Endpoints & Capabilities (`v2.0.3`)
 
-| Product Flag | MCP Server Name | Remote Endpoint | Skill Name | Best For |
-|---|---|---|---|---|
-| `--product sourcing` | `pozoo-sourcing` | `https://sourcing.pozhuai.com/mcp` | `pozoo-sourcing` | Overseas buyers sourcing audited OEM/ODM factories (always free) |
-| `--product growth` | `pozoo-growth` | `https://pozhuai.com/mcp/growth` | `pozoo-growth` | Export teams finding overseas B2B buyers, creators, customs importers & outreach |
-| `--product all` *(default)* | `pozoo` | `https://pozhuai.com/mcp` | `pozoo` | Unified dual-sided workspace |
+| Product Flag | MCP Server Name | Remote Endpoint | Skill Name | Tools & Resources | Best For |
+|---|---|---|---|---|---|
+| `--product sourcing` | `pozoo-sourcing` | `https://sourcing.pozhuai.com/mcp` | `pozoo-sourcing` | **6** tools (`3` `pozoo_core_*` + `3` buyer intent tools: `pozoo_buyer_cases`, `pozoo_buyer_brief`, `pozoo_buyer_case`) | Overseas buyers sourcing audited OEM/ODM factories (always free) |
+| `--product growth` | `pozoo-growth` | `https://pozhuai.com/mcp/growth` | `pozoo-growth` | **13** tools (`3` `pozoo_core_*` + `10` `pozoo_seller_*`, incl. `pozoo_seller_brand_radar`) + **4** resources | Export teams finding overseas B2B buyers, high-traction brands, creators, customs importers & outreach |
+| `--product all` *(default)* | `pozoo` | `https://pozhuai.com/mcp` | `pozoo` | **17** tools (`4` `pozoo_core_*` + `3` buyer + `10` seller) | Unified dual-sided workspace |
+
+- **Growth (`https://pozhuai.com/mcp/growth`)**: **13** focused growth tools (`3` core `pozoo_core_*` + `10` seller `pozoo_seller_*`, including `pozoo_seller_brand_radar` reverse social-to-market brand discovery) plus **4** on-demand playbook & pricing resources (`pozoo://playbook/b2b`, `pozoo://playbook/growth-loop`, `pozoo://playbook/customs`, `pozoo://pricing/actions`).
+- **Sourcing (`https://sourcing.pozhuai.com/mcp`)**: **6** buyer-surface tools (`3` core `pozoo_core_*` + `3` buyer intent tools: `pozoo_buyer_cases`, `pozoo_buyer_brief`, `pozoo_buyer_case`) plus `pozoo://sourcing-intake-guide`.
+- **Unified (`https://pozhuai.com/mcp`)**: **17** tools (`4` core including `pozoo_core_perspective` + `3` buyer + `10` seller) for switching between buyer, seller, or all tools on one account.
 
 ---
 
@@ -86,10 +90,22 @@ enabled = true
 | [`skills/pozoo/SKILL.md`](./skills/pozoo/SKILL.md) | Unified dual-sided Pozoo Skill (`pozoo`) |
 | [`mcp-registry/server.json`](./mcp-registry/server.json) | Official MCP Registry `2025-12-11` manifest (`io.github.pozoo-org/pozoo`) |
 
+## Platform Architecture (6 Repositories)
+
+`pozoo-plugins` is the public CLI, Agent Skill, and Official MCP Registry distribution layer within Pozoo's 6-repository architecture:
+
+- `pozoo-server` — core API, MCP servers, and OAuth 2.1 authorization server
+- `pozoo-app` — web workspace and browser extension
+- `pozoo-site` — marketing site (`pozhuai.com`) and buyer sourcing portal (`sourcing.pozhuai.com`)
+- `pozoo-admin` — operations console
+- `pozoo-plugins` — public `pozoo` npm CLI, isolated Agent Skills, and MCP Registry manifest (this repo)
+- `pozoo-api-relay` — dedicated overseas API relay gateway
+
 ## Validation & Tests
 
 ```bash
 npm test
+node scripts/validate.mjs
 npm run pack:check
 ```
 

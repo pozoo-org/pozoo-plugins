@@ -22,6 +22,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -31,19 +32,23 @@ jobs:
 
       - name: Guard OIDC environment (no legacy NODE_AUTH_TOKEN)
         run: |
+          set -euo pipefail
           if [ -n "${NODE_AUTH_TOKEN:-}" ]; then
-            echo "NODE_AUTH_TOKEN must be unset for npm OIDC Trusted Publishing"
+            echo "NODE_AUTH_TOKEN must be unset for npm OIDC Trusted Publishing" >&2
             exit 1
           fi
           npm --version
 
       - name: Verify package version parity on npm-v* tag
         if: startsWith(github.ref, 'refs/tags/npm-v')
+        env:
+          TAG_NAME: ${{ github.ref_name }}
         run: |
-          TAG_VER="${GITHUB_REF_NAME#npm-v}"
+          set -euo pipefail
+          TAG_VER="${TAG_NAME#npm-v}"
           PKG_VER="$(node -p "require('./package.json').version")"
-          if [ "$TAG_VER" != "$PKG_VER" ]; then
-            echo "Tag version ($TAG_VER) does not match package.json ($PKG_VER)"
+          if [ "${TAG_VER}" != "${PKG_VER}" ]; then
+            echo "Tag version (${TAG_VER}) does not match package.json (${PKG_VER})" >&2
             exit 1
           fi
 
@@ -54,7 +59,14 @@ jobs:
         run: npm pack --dry-run
 
       - name: Publish to npm via OIDC Trusted Publishing
-        if: startsWith(github.ref, 'refs/tags/npm-v') || inputs.dry_run == false
+        if: startsWith(github.ref, 'refs/tags/npm-v') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false)
+        env:
+          INPUT_DIST_TAG: ${{ inputs.dist_tag }}
         run: |
-          DIST_TAG="${{ inputs.dist_tag || 'latest' }}"
+          set -euo pipefail
+          DIST_TAG="${INPUT_DIST_TAG:-latest}"
+          if [[ ! "${DIST_TAG}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+            echo "Invalid npm dist-tag: ${DIST_TAG}" >&2
+            exit 1
+          fi
           npm publish --provenance --access public --tag "${DIST_TAG}"
