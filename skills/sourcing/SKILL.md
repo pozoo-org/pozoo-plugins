@@ -2,7 +2,7 @@
 name: pozoo-sourcing
 description: Global B2B OEM/ODM factory sourcing via the official Pozoo Sourcing MCP (https://sourcing.pozhuai.com/mcp). Act as a senior consultative sourcing advisor to clarify briefs, match audited OEM/ODM manufacturers, track real-time quotes, and deliver direct factory emails and WhatsApp (wa.me) contacts — always free for buyers.
 metadata:
-  version: "2.0.2"
+  version: "2.0.3"
   product: "sourcing"
   registry_id: "io.github.pozoo-org/pozoo"
   mcp_endpoint: "https://sourcing.pozhuai.com/mcp"

@@ -19,17 +19,34 @@ import { formatPrettyEvent, watchSourcingCase } from "./watch.mjs";
 const execFileAsync = promisify(execFile);
 const NPM_LATEST_URL = "https://registry.npmjs.org/pozoo/latest";
 
+async function runCodexMcpListJson() {
+  const opts = {
+    timeout: 2500,
+    windowsHide: true,
+    maxBuffer: 2 * 1024 * 1024,
+  };
+  try {
+    return await execFileAsync("codex", ["mcp", "list", "--json"], opts);
+  } catch (err) {
+    const code = err && typeof err === "object" ? err.code : "";
+    if (process.platform === "win32" && (code === "ENOENT" || code === "EINVAL" || code === "EACCES")) {
+      return await execFileAsync(
+        process.env.ComSpec || "cmd.exe",
+        ["/d", "/c", "codex.cmd", "mcp", "list", "--json"],
+        opts,
+      );
+    }
+    throw err;
+  }
+}
+
 export async function detectCodexAuthStatus({ serverName, home = homedir() } = {}) {
   if (!serverName) return "unknown";
   if (path.resolve(String(home)) !== path.resolve(homedir())) {
     return "unknown";
   }
   try {
-    const { stdout } = await execFileAsync("codex", ["mcp", "list", "--json"], {
-      timeout: 2500,
-      windowsHide: true,
-      maxBuffer: 2 * 1024 * 1024,
-    });
+    const { stdout } = await runCodexMcpListJson();
     const parsed = JSON.parse(stdout);
     if (!Array.isArray(parsed)) return "unknown";
     const match = parsed.find((entry) => entry && entry.name === serverName);
@@ -70,6 +87,17 @@ function buildUpdateCommand(server) {
     : `npx --prefer-online -y pozoo@latest setup --product ${id}`;
 }
 
+const VALUE_FLAGS = new Set([
+  "product",
+  "clients",
+  "since-seq",
+  "since-brief-revision",
+  "max-events",
+  "timeout",
+  "role",
+  "base-url",
+]);
+
 function parseArgs(argv) {
   const positionals = [];
   const flags = {};
@@ -98,11 +126,24 @@ function parseArgs(argv) {
     }
     const eqIdx = token.indexOf("=");
     if (eqIdx > 0) {
-      flags[token.slice(0, eqIdx).replace(/^-+/, "")] = token.slice(eqIdx + 1);
+      const key = token.slice(0, eqIdx).replace(/^-+/, "");
+      const val = token.slice(eqIdx + 1);
+      if (VALUE_FLAGS.has(key) && val.trim() === "") {
+        throw new Error(`Flag --${key} requires a value.`);
+      }
+      flags[key] = val;
       continue;
     }
     const key = token.replace(/^-+/, "");
     const next = argv[i + 1];
+    if (VALUE_FLAGS.has(key)) {
+      if (next === undefined || next.startsWith("-") || next.trim() === "") {
+        throw new Error(`Flag --${key} requires a value.`);
+      }
+      flags[key] = next;
+      i += 1;
+      continue;
+    }
     if (next !== undefined && !next.startsWith("-")) {
       flags[key] = next;
       i += 1;
@@ -111,6 +152,18 @@ function parseArgs(argv) {
     }
   }
   return { positionals, flags };
+}
+
+function parseNonNegativeNumberFlag(flags, name, defaultValue, { integer = false } = {}) {
+  if (flags[name] === undefined) return defaultValue;
+  if (typeof flags[name] !== "string" || flags[name].trim() === "") {
+    throw new Error(`Flag --${name} requires a numeric value.`);
+  }
+  const num = Number(flags[name].trim());
+  if (!Number.isFinite(num) || num < 0 || (integer && !Number.isInteger(num))) {
+    throw new Error(`Invalid --${name} value "${flags[name]}".`);
+  }
+  return num;
 }
 
 export function formatHelp() {
@@ -157,24 +210,25 @@ export async function runPozooCli(
     serverChunkSec = undefined,
   } = {},
 ) {
-  const { positionals, flags } = parseArgs(argv);
-  const cmd = positionals[0] || "";
-  const asJson = Boolean(flags.json);
-
-  if (flags.version || flags.v) {
-    return {
-      exitCode: 0,
-      text: asJson
-        ? JSON.stringify({ name: PACKAGE_NAME, version: PACKAGE_VERSION }, null, 2)
-        : `${PACKAGE_NAME} ${PACKAGE_VERSION}`,
-    };
-  }
-
-  if (!cmd || cmd === "help" || flags.help || flags.h) {
-    return { exitCode: 0, text: formatHelp() };
-  }
+  const asJson = argv.includes("--json");
 
   try {
+    const { positionals, flags } = parseArgs(argv);
+    const cmd = positionals[0] || "";
+
+    if (flags.version || flags.v) {
+      return {
+        exitCode: 0,
+        text: asJson
+          ? JSON.stringify({ name: PACKAGE_NAME, version: PACKAGE_VERSION }, null, 2)
+          : `${PACKAGE_NAME} ${PACKAGE_VERSION}`,
+      };
+    }
+
+    if (!cmd || cmd === "help" || flags.help || flags.h) {
+      return { exitCode: 0, text: formatHelp() };
+    }
+
     if (cmd === "watch") {
       const caseId = positionals[1] || "";
       if (!caseId) {
@@ -188,12 +242,14 @@ export async function runPozooCli(
       const follow = Boolean(flags.follow || flags.f);
       const pretty = Boolean(flags.pretty);
       const quiet = Boolean(flags.quiet || flags.q);
-      const sinceSeq = flags["since-seq"] !== undefined ? Number(flags["since-seq"]) : 0;
-      const sinceBriefRevision =
-        flags["since-brief-revision"] !== undefined ? Number(flags["since-brief-revision"]) : 0;
-      const maxEvents =
-        flags["max-events"] !== undefined ? Number(flags["max-events"]) : follow ? 0 : 1;
-      const timeoutSec = flags.timeout !== undefined ? Number(flags.timeout) : 1800;
+      const sinceSeq = parseNonNegativeNumberFlag(flags, "since-seq", 0, { integer: true });
+      const sinceBriefRevision = parseNonNegativeNumberFlag(flags, "since-brief-revision", 0, {
+        integer: true,
+      });
+      const maxEvents = parseNonNegativeNumberFlag(flags, "max-events", follow ? 0 : 1, {
+        integer: true,
+      });
+      const timeoutSec = parseNonNegativeNumberFlag(flags, "timeout", 1800);
       const role = typeof flags.role === "string" ? flags.role : "specialist";
       const baseUrl = typeof flags["base-url"] === "string" ? flags["base-url"] : undefined;
 

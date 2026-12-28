@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
+import { configureClients, inspectClientConfigs } from "../src/configure.mjs";
 import { PACKAGE_NAME, PACKAGE_VERSION, POZOO_SERVER, PRODUCTS, resolveProduct } from "../src/constants.mjs";
 import { installSkill } from "../src/install-skill.mjs";
 import { verifyRemoteMcpOAuth } from "../src/mcp-check.mjs";
@@ -540,5 +541,261 @@ test("pozoo setup distinguishes authenticated, not_logged_in, and unknown Codex 
     assert.match(unknownJson.nextSteps.codex, /codex mcp login pozoo-sourcing/);
   } finally {
     await fs.rm(tmpHome, { recursive: true, force: true });
+  }
+});
+
+test("Codex config replaces unmarked [mcp_servers.*] tables without duplicates and scopes inspectClientConfigs", async () => {
+  const tmpHome = await fs.mkdtemp(path.join(os.tmpdir(), "pozoo-codex-unmarked-"));
+  try {
+    const codexPath = path.join(tmpHome, ".codex", "config.toml");
+    await fs.mkdir(path.dirname(codexPath), { recursive: true });
+    await fs.writeFile(
+      codexPath,
+      [
+        'model = "gpt-5"',
+        "",
+        "[mcp_servers.pozoo-sourcing]",
+        'url = "https://stale.example/mcp"',
+        "enabled = true",
+        "",
+        "# BEGIN pozoo managed MCP (pozoo-growth)",
+        "[mcp_servers.pozoo-growth]",
+        'url = "https://pozhuai.com/mcp/growth"',
+        "enabled = true",
+        "# END pozoo managed MCP (pozoo-growth)",
+        "",
+        "[mcp_servers.pozoo]",
+        'command = "npx"',
+        'args = ["-y", "custom-stdio-server"]',
+        "",
+        "[mcp_servers.other_tool]",
+        'url = "https://other.example/mcp"',
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+
+    // inspectClientConfigs MUST NOT steal url from sibling [mcp_servers.other_tool] when [mcp_servers.pozoo] has no url
+    const beforeInspect = await inspectClientConfigs({
+      clients: ["codex"],
+      home: tmpHome,
+      server: PRODUCTS.all,
+    });
+    assert.equal(beforeInspect.codex.configured, false);
+    assert.equal(beforeInspect.codex.url, null);
+
+    // Unmarked [mcp_servers.pozoo-sourcing] is detected accurately
+    const sourcingBefore = await inspectClientConfigs({
+      clients: ["codex"],
+      home: tmpHome,
+      server: PRODUCTS.sourcing,
+    });
+    assert.equal(sourcingBefore.codex.configured, true);
+    assert.equal(sourcingBefore.codex.url, "https://stale.example/mcp");
+    assert.equal(sourcingBefore.codex.matchesCurrent, false);
+
+    // Running setup replaces the unmarked [mcp_servers.pozoo-sourcing] cleanly with zero duplicate tables
+    const setupRes = await runPozooCli(
+      ["setup", "--product", "sourcing", "--clients", "codex", "--skip-verify", "--json"],
+      { home: tmpHome },
+    );
+    assert.equal(setupRes.exitCode, 0);
+
+    const codexAfter = await fs.readFile(codexPath, "utf8");
+    assert.equal((codexAfter.match(/\[mcp_servers\.pozoo-sourcing\]/g) || []).length, 1);
+    assert.doesNotMatch(codexAfter, /stale\.example/);
+    assert.match(codexAfter, /# BEGIN pozoo managed MCP \(pozoo-growth\)/);
+    assert.match(codexAfter, /\[mcp_servers\.pozoo-growth\]/);
+    assert.match(codexAfter, /\[mcp_servers\.other_tool\]/);
+    assert.match(codexAfter, /https:\/\/other\.example\/mcp/);
+  } finally {
+    await fs.rm(tmpHome, { recursive: true, force: true });
+  }
+});
+
+test("pozoo watch backs off on unexpected clean EOF and fails fast on 401/403", async () => {
+  const caseId = "case_eofbackoff1234567890ab";
+  const auth401CaseId = "case_auth4010001234567890ab";
+  const auth403CaseId = "case_auth4030001234567890ab";
+  let eofHits = 0;
+  let auth401Hits = 0;
+  let auth403Hits = 0;
+
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    if (url.pathname === `/v1/sourcing/track/${caseId}/stream`) {
+      eofHits += 1;
+      // First two responses close cleanly with HTTP 200 and NO `done(timeout)` frame
+      if (eofHits <= 2) {
+        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+        res.end();
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+      res.write(
+        `id: 5\nevent: specialist_reply\ndata: ${JSON.stringify({
+          event: "specialist_reply",
+          case_id: caseId,
+          seq: 5,
+          status: "clarifying",
+          message: { seq: 5, sender_role: "specialist", content: "Recovered after clean EOF." },
+        })}\n\n`,
+      );
+      res.end();
+      return;
+    }
+    if (url.pathname === `/v1/sourcing/track/${auth401CaseId}/stream`) {
+      auth401Hits += 1;
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: { code: "unauthorized", message: "token expired" } }));
+      return;
+    }
+    if (url.pathname === `/v1/sourcing/track/${auth403CaseId}/stream`) {
+      auth403Hits += 1;
+      res.writeHead(403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: { code: "forbidden", message: "access denied" } }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const errLines = [];
+    const started = Date.now();
+    const res = await runPozooCli(
+      ["watch", caseId, "--max-events", "1", "--base-url", baseUrl],
+      {
+        writeStderr: (line) => errLines.push(line),
+        retryDelaysMs: [40, 60],
+      },
+    );
+    const elapsedMs = Date.now() - started;
+    assert.equal(res.exitCode, 0);
+    assert.equal(eofHits, 3);
+    assert.ok(elapsedMs >= 75, `expected backoff delay on unexpected clean EOF, got ${elapsedMs}ms`);
+    assert.ok(errLines.filter((l) => l.includes("reconnecting")).length >= 2);
+
+    // 401 and 403 must be treated as fatal (zero retries)
+    const r401 = await runPozooCli(["watch", auth401CaseId, "--base-url", baseUrl], {
+      retryDelaysMs: [10],
+    });
+    assert.equal(r401.exitCode, 1);
+    assert.equal(auth401Hits, 1);
+    assert.match(r401.text, /401|token expired/i);
+
+    const r403 = await runPozooCli(["watch", auth403CaseId, "--base-url", baseUrl], {
+      retryDelaysMs: [10],
+    });
+    assert.equal(r403.exitCode, 1);
+    assert.equal(auth403Hits, 1);
+    assert.match(r403.text, /403|access denied/i);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("verifyRemoteMcpOAuth rejects 500/404 from POST /mcp and CLI rejects valueless flags", async () => {
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const origin = `http://${req.headers.host}`;
+    if (url.pathname === "/mcp-500") {
+      res.writeHead(500, { "Content-Type": "text/plain" });
+      res.end("internal error");
+      return;
+    }
+    if (url.pathname === "/mcp-404") {
+      res.writeHead(404, { "Content-Type": "text/plain" });
+      res.end("not found");
+      return;
+    }
+    if (url.pathname === "/.well-known/oauth-protected-resource") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ resource: `${origin}/mcp`, authorization_servers: [origin] }));
+      return;
+    }
+    if (url.pathname === "/.well-known/oauth-authorization-server") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          issuer: origin,
+          authorization_endpoint: `${origin}/v1/oauth/authorize`,
+          token_endpoint: `${origin}/v1/oauth/token`,
+          code_challenge_methods_supported: ["S256"],
+        }),
+      );
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    await assert.rejects(() => verifyRemoteMcpOAuth(`${baseUrl}/mcp-500`), /HTTP 500/);
+    await assert.rejects(() => verifyRemoteMcpOAuth(`${baseUrl}/mcp-404`), /HTTP 404/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+
+  for (const args of [
+    ["watch", "case_0123456789abcdefghij1234", "--timeout"],
+    ["watch", "case_0123456789abcdefghij1234", "--since-seq"],
+    ["setup", "--product"],
+    ["setup", "--clients"],
+    ["setup", "--product", "--json"],
+  ]) {
+    const r = await runPozooCli(args);
+    assert.equal(r.exitCode, 1, `expected exitCode 1 for: ${args.join(" ")}`);
+    assert.match(r.text, /requires a value/i);
+  }
+});
+
+test("configureClients strips unmarked Codex [mcp_servers.<name>.*] subtables without touching siblings", async () => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), "pozoo-subtable-"));
+  try {
+    const codexDir = path.join(home, ".codex");
+    await fs.mkdir(codexDir, { recursive: true });
+    const configPath = path.join(codexDir, "config.toml");
+    await fs.writeFile(
+      configPath,
+      [
+        "[mcp_servers.pozoo]",
+        'command = "npx"',
+        "",
+        "[mcp_servers.pozoo.env]",
+        'LEGACY_TOKEN = "stale"',
+        "",
+        "[mcp_servers.pozoo.http_headers]",
+        'X-Legacy = "1"',
+        "",
+        "[mcp_servers.other]",
+        'url = "https://other.example/mcp"',
+        "",
+        "[mcp_servers.other.env]",
+        'KEEP_ME = "yes"',
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+
+    await configureClients({ home, clients: ["codex"], product: "all" });
+    const after = await fs.readFile(configPath, "utf8");
+    assert.doesNotMatch(after, /\[mcp_servers\.pozoo\.env\]/);
+    assert.doesNotMatch(after, /\[mcp_servers\.pozoo\.http_headers\]/);
+    assert.doesNotMatch(after, /LEGACY_TOKEN/);
+    assert.match(after, /\[mcp_servers\.other\]/);
+    assert.match(after, /\[mcp_servers\.other\.env\]/);
+    assert.match(after, /KEEP_ME = "yes"/);
+    assert.equal((after.match(/^\[mcp_servers\.pozoo\]$/gm) || []).length, 1);
+  } finally {
+    await fs.rm(home, { recursive: true, force: true });
   }
 });

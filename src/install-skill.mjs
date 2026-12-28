@@ -80,22 +80,43 @@ async function readManifest(home) {
 async function writeManifest(home, manifest) {
   const filePath = getManifestPath(home);
   await fs.mkdir(path.dirname(filePath), { recursive: true });
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  await fs.writeFile(tmpPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
-  await fs.rename(tmpPath, filePath);
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2, 8)}.tmp`;
+  try {
+    await fs.writeFile(tmpPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+    await fs.rename(tmpPath, filePath);
+  } catch (err) {
+    await fs.unlink(tmpPath).catch(() => {});
+    throw err;
+  }
 }
 
 async function copyDirAtomic(srcDir, destDir) {
   const parent = path.dirname(destDir);
   await fs.mkdir(parent, { recursive: true });
   const stageDir = await fs.mkdtemp(path.join(parent, ".pozoo-skill-stage-"));
+  const backupDir = path.join(
+    parent,
+    `.pozoo-skill-backup-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+  );
+  let movedExistingToBackup = false;
   try {
     await fs.cp(srcDir, stageDir, { recursive: true });
-    await fs.rm(destDir, { recursive: true, force: true });
+    try {
+      await fs.rename(destDir, backupDir);
+      movedExistingToBackup = true;
+    } catch (err) {
+      if (!err || err.code !== "ENOENT") throw err;
+    }
     await fs.rename(stageDir, destDir);
   } catch (err) {
+    if (movedExistingToBackup) {
+      await fs.rename(backupDir, destDir).catch(() => {});
+    }
     await fs.rm(stageDir, { recursive: true, force: true }).catch(() => {});
     throw err;
+  }
+  if (movedExistingToBackup) {
+    await fs.rm(backupDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 

@@ -17,9 +17,14 @@ function codexEndMarker(serverName) {
 
 async function atomicWriteText(filePath, content) {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  await fs.writeFile(tmpPath, content, "utf8");
-  await fs.rename(tmpPath, filePath);
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2, 8)}.tmp`;
+  try {
+    await fs.writeFile(tmpPath, content, "utf8");
+    await fs.rename(tmpPath, filePath);
+  } catch (err) {
+    await fs.unlink(tmpPath).catch(() => {});
+    throw err;
+  }
 }
 
 export function getClientConfigPath(client, home = homedir()) {
@@ -33,15 +38,38 @@ function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function matchCodexServerHeader(line) {
+  const m = line.match(
+    /^\s*\[mcp_servers\.(?:([A-Za-z0-9_-]+)|"([A-Za-z0-9_-]+)"|'([A-Za-z0-9_-]+)')\]\s*(?:#.*)?$/,
+  );
+  return m ? m[1] || m[2] || m[3] : null;
+}
+
+function matchCodexServerOrSubtableHeader(line) {
+  const m = line.match(
+    /^\s*\[mcp_servers\.(?:([A-Za-z0-9_-]+)|"([A-Za-z0-9_-]+)"|'([A-Za-z0-9_-]+)')(?:\.[^\]]+)?\]\s*(?:#.*)?$/,
+  );
+  return m ? m[1] || m[2] || m[3] : null;
+}
+
 function parseCodexSections(body) {
   const entries = new Map();
-  const sectionRegex = /\[mcp_servers\.([A-Za-z0-9_-]+)\]\r?\n([\s\S]*?)(?=\r?\n\[mcp_servers\.|$)/g;
-  let m;
-  while ((m = sectionRegex.exec(body)) !== null) {
-    const serverName = m[1];
-    const urlMatch = m[2].match(/url\s*=\s*"([^"]+)"/);
-    if (urlMatch && urlMatch[1]) {
-      entries.set(serverName, urlMatch[1]);
+  let currentServer = null;
+  for (const line of body.split(/\r?\n/)) {
+    if (/^\s*\[/.test(line)) {
+      currentServer = matchCodexServerHeader(line);
+      continue;
+    }
+    if (/^\s*# END pozoo managed MCP\b/.test(line)) {
+      currentServer = null;
+      continue;
+    }
+    if (currentServer && !entries.has(currentServer)) {
+      const urlMatch = line.match(/^\s*url\s*=\s*(?:"([^"]+)"|'([^']+)')\s*(?:#.*)?$/);
+      const url = urlMatch ? urlMatch[1] || urlMatch[2] : null;
+      if (url) {
+        entries.set(currentServer, url);
+      }
     }
   }
   return entries;
@@ -103,6 +131,29 @@ function stripCodexManagedServer(raw, serverNamesToRemove) {
     return preserved.length > 0 ? `\n\n${preserved.join("\n\n")}\n` : "\n";
   });
 
+  // 3. Strip any unmarked [mcp_servers.<name>] (and nested [mcp_servers.<name>.*] subtable) sections
+  //    from the table header up to the next unrelated `[table]` header, managed block marker, or EOF.
+  if (removeSet.size > 0) {
+    const keptLines = [];
+    let skipping = false;
+    for (const line of next.split(/\r?\n/)) {
+      if (/^\s*\[/.test(line)) {
+        const headerName = matchCodexServerOrSubtableHeader(line);
+        if (headerName && removeSet.has(headerName)) {
+          skipping = true;
+          continue;
+        }
+        skipping = false;
+      } else if (skipping && /^\s*# BEGIN pozoo managed MCP\b/.test(line)) {
+        skipping = false;
+      }
+      if (!skipping) {
+        keptLines.push(line);
+      }
+    }
+    next = keptLines.join("\n");
+  }
+
   return next.replace(/\n{3,}/g, "\n\n").trim();
 }
 
@@ -118,7 +169,7 @@ async function readJsonSafe(filePath) {
 }
 
 function isPozooManagedUrl(url) {
-  return typeof url === "string" && /^https:\/\/([a-z0-9-]+\.)?(pozhuai\.com|pozoo\.[a-z]+|shanechang\.workers\.dev)\//i.test(url);
+  return typeof url === "string" && /^https:\/\/([a-z0-9-]+\.)?(pozhuai\.com|pozoo\.[a-z]+)\//i.test(url);
 }
 
 export async function configureClients({ clients, home = homedir(), server = POZOO_SERVER }) {
@@ -252,13 +303,10 @@ export async function inspectClientConfigs({ clients, home = homedir(), server =
         raw = "";
       }
       const managed = parseAllCodexManagedBlocks(raw);
+      const sections = parseCodexSections(raw);
       const detectCodex = (name) => {
         if (managed.has(name)) return managed.get(name);
-        const looseRegex = new RegExp(
-          `\\[mcp_servers\\.${escapeRegExp(name)}\\][\\s\\S]*?url\\s*=\\s*"([^"]+)"`,
-        );
-        const m = raw.match(looseRegex);
-        return m ? m[1] : null;
+        return sections.get(name) || null;
       };
 
       const url = detectCodex(server.serverName);

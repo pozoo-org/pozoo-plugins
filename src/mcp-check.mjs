@@ -1,8 +1,10 @@
 import { PACKAGE_VERSION } from "./constants.mjs";
 
+const EXPECTED_MCP_PROBE_STATUSES = new Set([200, 401, 403, 405]);
+
 /**
  * Verifies a remote Streamable HTTP MCP endpoint's OAuth 2.1 discovery chain:
- *   1) Unauthenticated POST /mcp -> 401 + WWW-Authenticate resource_metadata
+ *   1) Unauthenticated POST /mcp -> expected MCP/OAuth status (200/401/403/405) + optional WWW-Authenticate resource_metadata
  *   2) RFC 9728 Protected Resource Metadata (PRM)
  *   3) RFC 8414 / OIDC Authorization Server Metadata (ASM) with PKCE S256
  */
@@ -34,6 +36,12 @@ export async function verifyRemoteMcpOAuth(mcpUrl, { fetchImpl = globalThis.fetc
   challengeStatus = probeRes.status;
 
   const wwwAuth = probeRes.headers.get("www-authenticate") || "";
+  await probeRes.body?.cancel().catch(() => {});
+
+  if (!EXPECTED_MCP_PROBE_STATUSES.has(challengeStatus)) {
+    throw new Error(`MCP endpoint probe returned unexpected HTTP ${challengeStatus} at ${mcpUrl}`);
+  }
+
   const match = wwwAuth.match(/resource_metadata="([^"]+)"/i);
   if (match && match[1]) {
     prmUrl = match[1];
@@ -45,6 +53,7 @@ export async function verifyRemoteMcpOAuth(mcpUrl, { fetchImpl = globalThis.fetc
     signal: AbortSignal.timeout(10_000),
   });
   if (!prmRes.ok) {
+    await prmRes.body?.cancel().catch(() => {});
     throw new Error(`Protected Resource Metadata check failed (${prmRes.status}) at ${prmUrl}`);
   }
   const prm = await prmRes.json();
@@ -72,6 +81,7 @@ export async function verifyRemoteMcpOAuth(mcpUrl, { fetchImpl = globalThis.fetc
       asmUrl = candidate;
       break;
     }
+    await res.body?.cancel().catch(() => {});
   }
 
   if (!asm || !asm.authorization_endpoint || !asm.token_endpoint) {

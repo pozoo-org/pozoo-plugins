@@ -208,7 +208,7 @@ export async function watchSourcingCase({
         signal: abortLink.signal,
       });
 
-      if (resp.status === 400 || resp.status === 404) {
+      if (resp.status >= 400 && resp.status < 500 && resp.status !== 408 && resp.status !== 429) {
         let detail = "";
         try {
           const errJson = await resp.json();
@@ -216,21 +216,21 @@ export async function watchSourcingCase({
         } catch {
           // ignore non-JSON body
         }
+        const fallbackMsg =
+          resp.status === 400 || resp.status === 404
+            ? `Sourcing case "${cleanCaseId}" not found or invalid (HTTP ${resp.status}).`
+            : `Stream rejected (HTTP ${resp.status}).`;
         throw Object.assign(
-          new Error(
-            detail
-              ? `Stream rejected (HTTP ${resp.status}): ${detail}`
-              : `Sourcing case "${cleanCaseId}" not found or invalid (HTTP ${resp.status}).`,
-          ),
+          new Error(detail ? `Stream rejected (HTTP ${resp.status}): ${detail}` : fallbackMsg),
           { fatal: true, status: resp.status },
         );
       }
 
       if (!resp.ok || !resp.body) {
+        await resp.body?.cancel().catch(() => {});
         throw new Error(`Stream endpoint returned HTTP ${resp.status}`);
       }
 
-      retryAttempt = 0;
       const reader = resp.body.getReader();
       const decoder = new TextDecoder("utf-8");
       let buffer = "";
@@ -292,6 +292,7 @@ export async function watchSourcingCase({
           cursorBriefRev = Math.max(cursorBriefRev, Number(data.brief_revision));
         }
 
+        retryAttempt = 0;
         delivered += 1;
         events.push(data);
         onEvent(data);
@@ -366,10 +367,22 @@ export async function watchSourcingCase({
         };
       }
 
+      if (signal?.aborted) {
+        break;
+      }
+
       // Clean chunk rotation from server timeout: immediately reconnect without error backoff.
-      if (serverDoneReason === "timeout" && !signal?.aborted) {
+      if (serverDoneReason === "timeout") {
+        retryAttempt = 0;
         continue;
       }
+
+      // Unexpected clean EOF (without server timeout done frame): back off via retryDelaysMs to avoid hot loops.
+      throw new Error(
+        serverDoneReason
+          ? `stream ended unexpectedly (${serverDoneReason})`
+          : "stream closed unexpectedly (EOF)",
+      );
     } catch (err) {
       if (err?.fatal) {
         throw err;

@@ -11,7 +11,7 @@ const EXPECTED_SOURCING_MCP_URL = "https://sourcing.pozhuai.com/mcp";
 const EXPECTED_GROWTH_MCP_URL = "https://pozhuai.com/mcp/growth";
 const EXPECTED_REGISTRY_ID = "io.github.pozoo-org/pozoo";
 const BANNED_PATTERN =
-  /EnsembleData|CommonStack|Findymail|Serper|Apollo|ImportYeti|Apify|uktradeinfo|HMRC|ised-isde|CBSA|cid-bdic|Zauba|Panjiva|ImportGenius|pozoo\.cn|pz_live_[A-Za-z0-9]{12,}|AKID[A-Za-z0-9]{16,}/i;
+  /EnsembleData|CommonStack|Findymail|Serper|Apollo|ImportYeti|Apify|uktradeinfo|HMRC|ised-isde|CBSA|cid-bdic|Zauba|Panjiva|ImportGenius|pozoo\.cn|workers\.dev|shanechang|pz_live_[A-Za-z0-9]{12,}|AKID[A-Za-z0-9]{16,}/i;
 const STEALTH_OR_LEAK_PATTERN =
   /do not announce|do \*\*not\*\* announce|keep sync invisible|silently|quietly in the background|back-office|manual admin|internal admin|internal ops|internal caching|never reference internal/i;
 const SKIP_DIRS = new Set([".git", "node_modules", "dist"]);
@@ -149,6 +149,7 @@ await checkSkill(
     "pozoo_buyer_brief",
     "pozoo_buyer_case",
     "pozoo_seller_buyers_discover",
+    "pozoo_seller_brand_radar",
   ],
   [],
 );
@@ -194,6 +195,7 @@ await checkSkill(
     "pozoo_seller_buyers_discover",
     "pozoo_seller_creators_research",
     "pozoo_seller_customs_intel",
+    "pozoo_seller_brand_radar",
     "pozoo://playbook/b2b",
     "pozoo://playbook/customs",
   ],

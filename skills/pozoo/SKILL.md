@@ -2,7 +2,7 @@
 name: pozoo
 description: Dual-sided global B2B trade & factory sourcing via the official Pozoo MCP (https://pozhuai.com/mcp, registry io.github.pozoo-org/pozoo). Covers both (1) Buyer Sourcing — find/vet OEM/ODM factories, FOB quotes, direct factory WhatsApp (always 0 credits) and (2) Seller Growth — overseas B2B buyer discovery, decision-maker emails, 6-platform creator sourcing, global customs intelligence, and own-mailbox outreach (找工厂 / 海外采购 / 寻源 / 外贸获客 / 查海关数据 / 找海外达人).
 metadata:
-  version: "2.0.2"
+  version: "2.0.3"
   registry_id: "io.github.pozoo-org/pozoo"
   mcp_endpoint: "https://pozhuai.com/mcp"
 ---
@@ -68,6 +68,7 @@ Reuse saved business defaults across sessions so returning workflows take fewer 
 | `pozoo_seller_share_manage` | Free interactive password-gated or open share pages (`share_url`) |
 | `pozoo_seller_outreach` | AI native-language outreach drafts, own-mailbox sequences, inbox triage, and event polling |
 | `pozoo_seller_routines` | Continuous workday-aware acquisition routines and messaging playbooks |
+| `pozoo_seller_brand_radar` | Reverse social-to-market brand discovery radar: scan TikTok, YouTube, and Instagram by country and category to uncover high-traction local and cross-border brands, company profiles, decision-makers, and scheduled watchlists (reads & directory search are 0 credits) |
 
 ## 5. Execution & Presentation Guardrails
 
