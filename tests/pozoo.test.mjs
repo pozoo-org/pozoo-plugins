@@ -786,7 +786,7 @@ test("configureClients strips unmarked Codex [mcp_servers.<name>.*] subtables wi
       "utf8",
     );
 
-    await configureClients({ home, clients: ["codex"], product: "all" });
+    await configureClients({ home, clients: ["codex"], server: PRODUCTS.all });
     const after = await fs.readFile(configPath, "utf8");
     assert.doesNotMatch(after, /\[mcp_servers\.pozoo\.env\]/);
     assert.doesNotMatch(after, /\[mcp_servers\.pozoo\.http_headers\]/);
