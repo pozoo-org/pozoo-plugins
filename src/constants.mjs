@@ -1,5 +1,5 @@
 export const PACKAGE_NAME = "pozoo";
-export const PACKAGE_VERSION = "2.0.3";
+export const PACKAGE_VERSION = "2.1.0";
 
 export const SUPPORTED_CLIENTS = ["codex", "claude", "cursor"];
 
