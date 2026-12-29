@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pozoo Supplier"
+  short_description: "Digitize any factory into a 6-layer capability Wiki with confidentiality isolation & buyer-safe AI sales simulation"
+  default_prompt: "Use Pozoo Supplier MCP to organize this supplier's materials into a structured 6-layer capability Wiki (separating buyer_safe facts from internal_decision costs/losses), flag dynamic schedules for freshness, and answer buyer inquiries strictly from buyer_safe knowledge while archiving each buyer by email."

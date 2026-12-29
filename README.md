@@ -10,13 +10,16 @@
 
 ---
 
-## Products, Endpoints & Capabilities (`v2.1.0`)
+## Products, Endpoints & Capabilities (`v2.2.0`)
 
 | Product Flag | MCP Server Name | Remote Endpoint | Skill Name | Tools & Resources | Best For |
 |---|---|---|---|---|---|
-| `--product sourcing` | `pozoo-sourcing` | `https://sourcing.pozhuai.com/mcp` | `pozoo-sourcing` | **6** tools (`3` `pozoo_core_*` + `3` buyer intent tools: `pozoo_buyer_cases`, `pozoo_buyer_brief`, `pozoo_buyer_case`) | Overseas buyers sourcing audited OEM/ODM factories (always free) |
-| `--product growth` | `pozoo-growth` | `https://pozhuai.com/mcp/growth` | `pozoo-growth` | **13** tools (`3` `pozoo_core_*` + `10` `pozoo_seller_*`, incl. `pozoo_seller_brand_radar`) + **4** resources | Export teams finding overseas B2B buyers, high-traction brands, creators, customs importers & outreach |
-| `--product all` *(default)* | `pozoo` | `https://pozhuai.com/mcp` | `pozoo` | **17** tools (`4` `pozoo_core_*` + `3` buyer + `10` seller) | Unified dual-sided workspace |
+| `--product sourcing` | `pozoo-sourcing` | `https://sourcing.pozhuai.com/mcp` | `pozoo-sourcing` | **8** tools (`5` `pozoo_core_*` incl. buyer Wiki memory + `3` buyer intent tools) | Overseas buyers sourcing audited OEM/ODM factories (always free) |
+| `--product supplier` | `pozoo-supplier` | `https://supplier.pozhuai.com/mcp` | `pozoo-supplier` | **5** tools (`5` `pozoo_core_*` incl. supplier Wiki memory) + `pozoo://playbook/supplier-kb` | Factories & suppliers digitizing 6-layer capability Wikis and running buyer-safe AI sales simulation (free) |
+| `--product growth` | `pozoo-growth` | `https://pozhuai.com/mcp/growth` | `pozoo-growth` | **15** tools (`5` `pozoo_core_*` + `10` `pozoo_seller_*`, incl. `pozoo_seller_brand_radar`) + **4** resources | Export teams finding overseas B2B buyers, high-traction brands, creators, customs importers & outreach |
+| `--product all` *(default)* | `pozoo` | `https://pozhuai.com/mcp` | `pozoo` | **19** tools (`6` `pozoo_core_*` + `3` buyer + `10` seller) | Unified dual-sided workspace |
+
+- **Supplier (`https://supplier.pozhuai.com/mcp`)**: **5** zero-credit tools powering flexible 6-layer 24-dimension supplier Wiki digitalization, database-enforced `buyer_safe` / `internal_decision` isolation, and per-buyer email archives.
 
 - **Growth (`https://pozhuai.com/mcp/growth`)**: **13** focused growth tools (`3` core `pozoo_core_*` + `10` seller `pozoo_seller_*`, including `pozoo_seller_brand_radar` reverse social-to-market brand discovery) plus **4** on-demand playbook & pricing resources (`pozoo://playbook/b2b`, `pozoo://playbook/growth-loop`, `pozoo://playbook/customs`, `pozoo://pricing/actions`).
 - **Sourcing (`https://sourcing.pozhuai.com/mcp`)**: **6** buyer-surface tools (`3` core `pozoo_core_*` + `3` buyer intent tools: `pozoo_buyer_cases`, `pozoo_buyer_brief`, `pozoo_buyer_case`) plus `pozoo://sourcing-intake-guide`.
@@ -31,6 +34,9 @@
 ```bash
 # Install isolated Buyer Factory Sourcing MCP & Skill
 npx -y pozoo setup --product sourcing
+
+# Install isolated Supplier Capability Wiki MCP & Skill
+npx -y pozoo setup --product supplier
 
 # Install isolated Export Growth MCP & Skill
 npx -y pozoo setup --product growth
