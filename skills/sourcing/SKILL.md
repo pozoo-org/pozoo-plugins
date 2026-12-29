@@ -4,7 +4,7 @@ description: Global B2B OEM/ODM factory sourcing via the official Pozoo Sourcing
 metadata:
   version: "2.1.0"
   product: "sourcing"
-  registry_id: "io.github.pozoo-org/pozoo"
+  registry_id: "io.github.pozoo-org/pozoo-sourcing"
   mcp_endpoint: "https://sourcing.pozhuai.com/mcp"
 ---
 

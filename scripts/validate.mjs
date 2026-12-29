@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { PRODUCTS } from "../src/constants.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -10,6 +11,7 @@ const EXPECTED_MCP_URL = "https://pozhuai.com/mcp";
 const EXPECTED_SOURCING_MCP_URL = "https://sourcing.pozhuai.com/mcp";
 const EXPECTED_GROWTH_MCP_URL = "https://pozhuai.com/mcp/growth";
 const EXPECTED_REGISTRY_ID = "io.github.pozoo-org/pozoo";
+const EXPECTED_SOURCING_REGISTRY_ID = "io.github.pozoo-org/pozoo-sourcing";
 const BANNED_PATTERN =
   /EnsembleData|CommonStack|Findymail|Serper|Apollo|ImportYeti|Apify|uktradeinfo|HMRC|ised-isde|CBSA|cid-bdic|Zauba|Panjiva|ImportGenius|pozoo\.cn|workers\.dev|shanechang|pz_live_[A-Za-z0-9]{12,}|AKID[A-Za-z0-9]{16,}/i;
 const STEALTH_OR_LEAK_PATTERN =
@@ -95,20 +97,80 @@ assert.ok(constantsSource.includes(EXPECTED_MCP_URL), "src/constants.mjs must in
 assert.ok(constantsSource.includes(EXPECTED_SOURCING_MCP_URL), "src/constants.mjs must include sourcing MCP URL");
 assert.ok(constantsSource.includes(EXPECTED_GROWTH_MCP_URL), "src/constants.mjs must include growth MCP URL");
 assert.ok(constantsSource.includes(EXPECTED_REGISTRY_ID), "src/constants.mjs must record Official MCP Registry ID");
+assert.ok(
+  constantsSource.includes(EXPECTED_SOURCING_REGISTRY_ID),
+  "src/constants.mjs must record buyer-only Sourcing Official MCP Registry ID",
+);
+const EXPECTED_REGISTRY_SCHEMA = "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json";
+
+assert.equal(PRODUCTS.all.registryId, EXPECTED_REGISTRY_ID, "PRODUCTS.all.registryId must match unified ID");
+assert.equal(PRODUCTS.sourcing.registryId, EXPECTED_SOURCING_REGISTRY_ID, "PRODUCTS.sourcing.registryId must match sourcing ID");
+assert.equal(PRODUCTS.sourcing.mcpUrl, EXPECTED_SOURCING_MCP_URL, "PRODUCTS.sourcing.mcpUrl must match sourcing endpoint");
+assert.equal(PRODUCTS.sourcing.websiteUrl, "https://sourcing.pozhuai.com/mcp-setup", "PRODUCTS.sourcing.websiteUrl must match sourcing setup page");
 await fs.access(path.join(ROOT, "bin", "pozoo.mjs"));
 await fs.access(path.join(ROOT, "src", "watch.mjs"));
+
+function assertManifestSchema(manifest, fileLabel) {
+  assert.equal(manifest.$schema, EXPECTED_REGISTRY_SCHEMA, `${fileLabel} $schema must match 2025-12-11`);
+  assert.ok(typeof manifest.title === "string" && manifest.title.trim().length > 0, `${fileLabel} must define title`);
+  assert.equal(manifest.repository?.source, "github", `${fileLabel} repository.source must be github`);
+  assert.ok(typeof manifest.repository?.url === "string" && manifest.repository.url.startsWith("https://github.com/"), `${fileLabel} must define GitHub repository URL`);
+  assert.ok(Array.isArray(manifest.remotes) && manifest.remotes.length === 1, `${fileLabel} must declare exactly 1 remote`);
+  assert.equal(manifest.remotes[0].type, "streamable-http", `${fileLabel} remote type must be streamable-http`);
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 1, `${fileLabel} must declare at least 1 icon`);
+  assert.equal(manifest.icons[0].mimeType, "image/svg+xml", `${fileLabel} icon mimeType must be image/svg+xml`);
+  assert.ok(Array.isArray(manifest.icons[0].sizes) && manifest.icons[0].sizes.includes("any"), `${fileLabel} icon sizes must include "any"`);
+  assert.ok(
+    typeof manifest.description === "string" && manifest.description.length > 0 && manifest.description.length <= 100,
+    `${fileLabel} description must satisfy 2025-12-11 <=100 char limit`,
+  );
+}
 
 const serverJson = JSON.parse(
   await fs.readFile(path.join(ROOT, "mcp-registry", "server.json"), "utf8"),
 );
+assertManifestSchema(serverJson, "mcp-registry/server.json");
 assert.equal(serverJson.name, EXPECTED_REGISTRY_ID);
 assert.equal(serverJson.version, pkg.version, "mcp-registry/server.json version must match package.json");
 assert.equal(serverJson.remotes[0].url, EXPECTED_MCP_URL);
-assert.equal(serverJson.remotes[0].type, "streamable-http");
-assert.ok(
-  serverJson.description.length > 0 && serverJson.description.length <= 100,
-  "mcp-registry/server.json description must satisfy 2025-12-11 <=100 char limit",
+
+const sourcingServerRaw = await fs.readFile(
+  path.join(ROOT, "mcp-registry", "sourcing.server.json"),
+  "utf8",
 );
+const sourcingServerJson = JSON.parse(sourcingServerRaw);
+assertManifestSchema(sourcingServerJson, "mcp-registry/sourcing.server.json");
+assert.equal(sourcingServerJson.name, EXPECTED_SOURCING_REGISTRY_ID);
+assert.equal(
+  sourcingServerJson.version,
+  pkg.version,
+  "mcp-registry/sourcing.server.json version must match package.json",
+);
+assert.equal(sourcingServerJson.remotes[0].url, EXPECTED_SOURCING_MCP_URL);
+assert.equal(sourcingServerJson.websiteUrl, PRODUCTS.sourcing.websiteUrl);
+assert.equal(sourcingServerJson.icons[0].src, "https://sourcing.pozhuai.com/favicon.svg");
+for (const banned of [
+  "growth",
+  "seller",
+  "creator",
+  "customs",
+  "outreach",
+  "credit",
+  "no-login",
+  "no login",
+  "no-signup",
+  "no signup",
+  "no-auth",
+  "外贸获客",
+  "达人",
+  "海关",
+]) {
+  assert.equal(
+    sourcingServerRaw.toLowerCase().includes(banned.toLowerCase()),
+    false,
+    `mcp-registry/sourcing.server.json leaked forbidden term: ${banned}`,
+  );
+}
 
 async function checkSkill(dirName, expectedName, expectedUrl, requiredTerms, forbiddenTerms) {
   const skillPath = path.join(ROOT, "skills", dirName, "SKILL.md");
@@ -160,6 +222,7 @@ await checkSkill(
   "pozoo-sourcing",
   EXPECTED_SOURCING_MCP_URL,
   [
+    EXPECTED_SOURCING_REGISTRY_ID,
     "pozoo_core_account",
     "pozoo_core_profile",
     "pozoo_core_geo",
@@ -218,6 +281,10 @@ for (const readme of ["README.md", "README.zh.md"]) {
   assert.ok(md.includes(EXPECTED_SOURCING_MCP_URL), `${readme} must include sourcing MCP endpoint`);
   assert.ok(md.includes(EXPECTED_GROWTH_MCP_URL), `${readme} must include growth MCP endpoint`);
   assert.ok(md.includes(EXPECTED_REGISTRY_ID), `${readme} must include Official MCP Registry ID`);
+  assert.ok(
+    md.includes(EXPECTED_SOURCING_REGISTRY_ID),
+    `${readme} must include buyer-only Sourcing Official MCP Registry ID`,
+  );
   assert.ok(md.includes("npx -y pozoo setup"), `${readme} must document npx -y pozoo setup`);
   assert.ok(md.includes("--product sourcing"), `${readme} must document --product sourcing`);
   assert.ok(md.includes("--product growth"), `${readme} must document --product growth`);

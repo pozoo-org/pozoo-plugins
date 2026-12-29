@@ -1,6 +1,6 @@
 # AGENTS.md — Pozoo Public Plugins & Agent Skills (`pozoo-plugins`)
 
-本仓是 **Pozoo · 破竹** 唯一公开 npm 包（`pozoo`，当前 `v2.1.0`）、分场景隔离 Agent Skill（`skills/{sourcing,growth,pozoo}/`）与官方 MCP Registry 清单（`mcp-registry/server.json`）分发薄仓。
+本仓是 **Pozoo · 破竹** 唯一公开 npm 包（`pozoo`，当前 `v2.1.0`）、分场景隔离 Agent Skill（`skills/{sourcing,growth,pozoo}/`）与官方 MCP Registry 清单（买方独立 `mcp-registry/sourcing.server.json` + 双端统一 `mcp-registry/server.json`）分发薄仓。
 
 ## 1. 六仓协同架构（SSOT）
 

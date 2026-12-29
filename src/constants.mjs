@@ -16,7 +16,7 @@ export const PRODUCTS = {
     skillName: "pozoo-sourcing",
     skillSourceDir: "sourcing",
     legacySkillNames: [],
-    registryId: "io.github.pozoo-org/pozoo",
+    registryId: "io.github.pozoo-org/pozoo-sourcing",
     mcpUrl: "https://sourcing.pozhuai.com/mcp",
     websiteUrl: "https://sourcing.pozhuai.com/mcp-setup",
     title: "Pozoo Sourcing",

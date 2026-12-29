@@ -24,6 +24,7 @@ test("pozoo CLI --version, --help, and resolveProduct work offline", async () =>
 
   assert.equal(resolveProduct().id, "all");
   assert.equal(resolveProduct("sourcing").serverName, "pozoo-sourcing");
+  assert.equal(resolveProduct("sourcing").registryId, "io.github.pozoo-org/pozoo-sourcing");
   assert.equal(resolveProduct("growth").serverName, "pozoo-growth");
   assert.throws(() => resolveProduct("invalid"), /Unknown product/);
 });

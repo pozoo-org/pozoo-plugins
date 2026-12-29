@@ -2,7 +2,7 @@
 
 **Official MCP installer, per-product Agent Skills, and Official MCP Registry distribution for Pozoo.**
 
-> [中文文档](./README.zh.md) · [Official MCP Registry (`io.github.pozoo-org/pozoo`)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pozoo-org%2Fpozoo/versions/latest) · [Buyer Sourcing](https://sourcing.pozhuai.com/mcp-setup) · [Export Growth](https://pozhuai.com/integrations/)
+> [中文文档](./README.zh.md) · [Buyer Sourcing Registry (`io.github.pozoo-org/pozoo-sourcing`)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pozoo-org%2Fpozoo-sourcing/versions/latest) · [Unified Registry (`io.github.pozoo-org/pozoo`)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pozoo-org%2Fpozoo/versions/latest) · [Buyer Sourcing](https://sourcing.pozhuai.com/mcp-setup) · [Export Growth](https://pozhuai.com/integrations/)
 
 - **One package, isolated product surfaces**: Install only the capability you need — `sourcing` (audited OEM/ODM factory matching), `growth` (overseas B2B buyer, Brand Radar, creator & customs discovery), or `all` (unified dual-sided workspace). Multiple products coexist cleanly on the same machine.
 - **Centralized passwordless OAuth 2.1 + PKCE (`S256`)**: Sign in once with a 6-digit Email OTP on `https://pozhuai.com/v1/oauth/authorize` — no passwords, no API keys to copy.
@@ -88,7 +88,8 @@ enabled = true
 | [`skills/sourcing/SKILL.md`](./skills/sourcing/SKILL.md) | Dedicated buyer OEM/ODM factory sourcing Skill (`pozoo-sourcing`) |
 | [`skills/growth/SKILL.md`](./skills/growth/SKILL.md) | Dedicated export growth & customs/creator Skill (`pozoo-growth`) |
 | [`skills/pozoo/SKILL.md`](./skills/pozoo/SKILL.md) | Unified dual-sided Pozoo Skill (`pozoo`) |
-| [`mcp-registry/server.json`](./mcp-registry/server.json) | Official MCP Registry `2025-12-11` manifest (`io.github.pozoo-org/pozoo`) |
+| [`mcp-registry/sourcing.server.json`](./mcp-registry/sourcing.server.json) | Buyer-only Official MCP Registry `2025-12-11` manifest (`io.github.pozoo-org/pozoo-sourcing` → `https://sourcing.pozhuai.com/mcp`) |
+| [`mcp-registry/server.json`](./mcp-registry/server.json) | Unified Official MCP Registry `2025-12-11` manifest (`io.github.pozoo-org/pozoo` → `https://pozhuai.com/mcp`) |
 
 ## Platform Architecture (6 Repositories)
 

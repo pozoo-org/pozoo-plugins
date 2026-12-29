@@ -2,7 +2,7 @@
 
 **Pozoo（破竹）官方统一 MCP 安装器、分场景独立 Agent Skill 与官方 MCP Registry 分发仓库。**
 
-> [English README](./README.md) · [官方 MCP Registry (`io.github.pozoo-org/pozoo`)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pozoo-org%2Fpozoo/versions/latest) · [海外买方寻源](https://sourcing.pozhuai.com/mcp-setup) · [外贸获客接入](https://pozhuai.com/integrations/)
+> [English README](./README.md) · [买方独立 Registry (`io.github.pozoo-org/pozoo-sourcing`)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pozoo-org%2Fpozoo-sourcing/versions/latest) · [双端统一 Registry (`io.github.pozoo-org/pozoo`)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pozoo-org%2Fpozoo/versions/latest) · [海外买方寻源](https://sourcing.pozhuai.com/mcp-setup) · [外贸获客接入](https://pozhuai.com/integrations/)
 
 - **单包多场景硬隔离**：仅需一个 `pozoo` npm 包，通过 `--product sourcing`（买方找核验 OEM/ODM 工厂）、`--product growth`（外贸出海获客 / 品牌雷达 / 达人 / 海关）或默认 `--product all` 安装对应隔离 MCP 与独立 Skill；同一台机器可和平共存多个场景。
 - **统一中心化免密 OAuth 2.1 + PKCE（`S256`）**：在 `https://pozhuai.com/v1/oauth/authorize` 通过 6 位邮箱验证码登录授权，全站 `.pozhuai.com` 共享登录态，零密码、零手动复制 API Key。
@@ -88,7 +88,8 @@ enabled = true
 | [`skills/sourcing/SKILL.md`](./skills/sourcing/SKILL.md) | 海外买方 OEM/ODM 工厂寻源独立 Skill（`pozoo-sourcing`） |
 | [`skills/growth/SKILL.md`](./skills/growth/SKILL.md) | 外贸出海获客/达人/海关独立 Skill（`pozoo-growth`） |
 | [`skills/pozoo/SKILL.md`](./skills/pozoo/SKILL.md) | 双端统一入口 Skill（`pozoo`） |
-| [`mcp-registry/server.json`](./mcp-registry/server.json) | 官方 MCP Registry `2025-12-11` 清单（`io.github.pozoo-org/pozoo`） |
+| [`mcp-registry/sourcing.server.json`](./mcp-registry/sourcing.server.json) | 海外买方专用官方 MCP Registry `2025-12-11` 清单（`io.github.pozoo-org/pozoo-sourcing` → `https://sourcing.pozhuai.com/mcp`） |
+| [`mcp-registry/server.json`](./mcp-registry/server.json) | 双端统一官方 MCP Registry `2025-12-11` 清单（`io.github.pozoo-org/pozoo` → `https://pozhuai.com/mcp`） |
 
 ## 平台六仓架构
 
