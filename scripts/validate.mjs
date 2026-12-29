@@ -10,8 +10,10 @@ const ROOT = path.resolve(__dirname, "..");
 const EXPECTED_MCP_URL = "https://pozhuai.com/mcp";
 const EXPECTED_SOURCING_MCP_URL = "https://sourcing.pozhuai.com/mcp";
 const EXPECTED_GROWTH_MCP_URL = "https://pozhuai.com/mcp/growth";
+const EXPECTED_SUPPLIER_MCP_URL = "https://supplier.pozhuai.com/mcp";
 const EXPECTED_REGISTRY_ID = "io.github.pozoo-org/pozoo";
 const EXPECTED_SOURCING_REGISTRY_ID = "io.github.pozoo-org/pozoo-sourcing";
+const EXPECTED_SUPPLIER_REGISTRY_ID = "io.github.pozoo-org/pozoo-supplier";
 const BANNED_PATTERN =
   /EnsembleData|CommonStack|Findymail|Serper|Apollo|ImportYeti|Apify|uktradeinfo|HMRC|ised-isde|CBSA|cid-bdic|Zauba|Panjiva|ImportGenius|pozoo\.cn|workers\.dev|shanechang|pz_live_[A-Za-z0-9]{12,}|AKID[A-Za-z0-9]{16,}/i;
 const STEALTH_OR_LEAK_PATTERN =
@@ -65,7 +67,7 @@ for (const file of files) {
   }
 }
 
-// Enforce clean repo layout (ban obsolete pre-1.4 split artifacts; allow skills/sourcing & skills/growth).
+// Enforce clean repo layout (ban obsolete pre-1.4 split artifacts).
 for (const legacyPath of [
   "skills/pozoo-growth",
   "skills/pozoo-sourcing",
@@ -96,10 +98,15 @@ assert.ok(
 assert.ok(constantsSource.includes(EXPECTED_MCP_URL), "src/constants.mjs must include unified MCP URL");
 assert.ok(constantsSource.includes(EXPECTED_SOURCING_MCP_URL), "src/constants.mjs must include sourcing MCP URL");
 assert.ok(constantsSource.includes(EXPECTED_GROWTH_MCP_URL), "src/constants.mjs must include growth MCP URL");
+assert.ok(constantsSource.includes(EXPECTED_SUPPLIER_MCP_URL), "src/constants.mjs must include supplier MCP URL");
 assert.ok(constantsSource.includes(EXPECTED_REGISTRY_ID), "src/constants.mjs must record Official MCP Registry ID");
 assert.ok(
   constantsSource.includes(EXPECTED_SOURCING_REGISTRY_ID),
   "src/constants.mjs must record buyer-only Sourcing Official MCP Registry ID",
+);
+assert.ok(
+  constantsSource.includes(EXPECTED_SUPPLIER_REGISTRY_ID),
+  "src/constants.mjs must record Supplier Official MCP Registry ID",
 );
 const EXPECTED_REGISTRY_SCHEMA = "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json";
 
@@ -107,6 +114,9 @@ assert.equal(PRODUCTS.all.registryId, EXPECTED_REGISTRY_ID, "PRODUCTS.all.regist
 assert.equal(PRODUCTS.sourcing.registryId, EXPECTED_SOURCING_REGISTRY_ID, "PRODUCTS.sourcing.registryId must match sourcing ID");
 assert.equal(PRODUCTS.sourcing.mcpUrl, EXPECTED_SOURCING_MCP_URL, "PRODUCTS.sourcing.mcpUrl must match sourcing endpoint");
 assert.equal(PRODUCTS.sourcing.websiteUrl, "https://sourcing.pozhuai.com/mcp-setup", "PRODUCTS.sourcing.websiteUrl must match sourcing setup page");
+assert.equal(PRODUCTS.supplier.registryId, EXPECTED_SUPPLIER_REGISTRY_ID, "PRODUCTS.supplier.registryId must match supplier ID");
+assert.equal(PRODUCTS.supplier.mcpUrl, EXPECTED_SUPPLIER_MCP_URL, "PRODUCTS.supplier.mcpUrl must match supplier endpoint");
+assert.equal(PRODUCTS.supplier.websiteUrl, "https://supplier.pozhuai.com/mcp-setup", "PRODUCTS.supplier.websiteUrl must match supplier setup page");
 await fs.access(path.join(ROOT, "bin", "pozoo.mjs"));
 await fs.access(path.join(ROOT, "src", "watch.mjs"));
 
@@ -172,6 +182,44 @@ for (const banned of [
   );
 }
 
+const supplierServerRaw = await fs.readFile(
+  path.join(ROOT, "mcp-registry", "supplier.server.json"),
+  "utf8",
+);
+const supplierServerJson = JSON.parse(supplierServerRaw);
+assertManifestSchema(supplierServerJson, "mcp-registry/supplier.server.json");
+assert.equal(supplierServerJson.name, EXPECTED_SUPPLIER_REGISTRY_ID);
+assert.equal(
+  supplierServerJson.version,
+  pkg.version,
+  "mcp-registry/supplier.server.json version must match package.json",
+);
+assert.equal(supplierServerJson.remotes[0].url, EXPECTED_SUPPLIER_MCP_URL);
+assert.equal(supplierServerJson.websiteUrl, PRODUCTS.supplier.websiteUrl);
+assert.equal(supplierServerJson.icons[0].src, "https://supplier.pozhuai.com/favicon.svg");
+for (const banned of [
+  "growth",
+  "seller",
+  "creator",
+  "customs",
+  "outreach",
+  "credit",
+  "no-login",
+  "no login",
+  "no-signup",
+  "no signup",
+  "no-auth",
+  "外贸获客",
+  "达人",
+  "海关",
+]) {
+  assert.equal(
+    supplierServerRaw.toLowerCase().includes(banned.toLowerCase()),
+    false,
+    `mcp-registry/supplier.server.json leaked forbidden term: ${banned}`,
+  );
+}
+
 async function checkSkill(dirName, expectedName, expectedUrl, requiredTerms, forbiddenTerms) {
   const skillPath = path.join(ROOT, "skills", dirName, "SKILL.md");
   const skillMd = await fs.readFile(skillPath, "utf8");
@@ -207,6 +255,8 @@ await checkSkill(
     "pozoo_core_account",
     "pozoo_core_profile",
     "pozoo_core_perspective",
+    "pozoo_core_memory_read",
+    "pozoo_core_memory_write",
     "pozoo_buyer_cases",
     "pozoo_buyer_brief",
     "pozoo_buyer_case",
@@ -226,6 +276,8 @@ await checkSkill(
     "pozoo_core_account",
     "pozoo_core_profile",
     "pozoo_core_geo",
+    "pozoo_core_memory_read",
+    "pozoo_core_memory_write",
     "pozoo_buyer_cases",
     "pozoo_buyer_brief",
     "pozoo_buyer_case",
@@ -255,6 +307,8 @@ await checkSkill(
     "pozoo_core_account",
     "pozoo_core_profile",
     "pozoo_core_geo",
+    "pozoo_core_memory_read",
+    "pozoo_core_memory_write",
     "pozoo_seller_buyers_discover",
     "pozoo_seller_creators_research",
     "pozoo_seller_customs_intel",
@@ -275,11 +329,40 @@ await checkSkill(
   ],
 );
 
+// 4. Strictly isolated supplier digitalization skill (`pozoo-supplier`)
+await checkSkill(
+  "supplier",
+  "pozoo-supplier",
+  EXPECTED_SUPPLIER_MCP_URL,
+  [
+    EXPECTED_SUPPLIER_REGISTRY_ID,
+    "pozoo_core_account",
+    "pozoo_core_profile",
+    "pozoo_core_geo",
+    "pozoo_core_memory_read",
+    "pozoo_core_memory_write",
+    "pozoo://playbook/supplier-kb",
+    "buyer_safe",
+    "internal_decision",
+  ],
+  [
+    "pozoo_buyer_",
+    "pozoo_seller_",
+    "pozoo_core_perspective",
+    "pozoo-sourcing",
+    "pozoo-growth",
+    "sourcing-intake-guide",
+    "customs",
+    "creator",
+  ],
+);
+
 for (const readme of ["README.md", "README.zh.md"]) {
   const md = await fs.readFile(path.join(ROOT, readme), "utf8");
   assert.ok(md.includes(EXPECTED_MCP_URL), `${readme} must include unified Pozoo MCP endpoint`);
   assert.ok(md.includes(EXPECTED_SOURCING_MCP_URL), `${readme} must include sourcing MCP endpoint`);
   assert.ok(md.includes(EXPECTED_GROWTH_MCP_URL), `${readme} must include growth MCP endpoint`);
+  assert.ok(md.includes(EXPECTED_SUPPLIER_MCP_URL), `${readme} must include supplier MCP endpoint`);
   assert.ok(md.includes(EXPECTED_REGISTRY_ID), `${readme} must include Official MCP Registry ID`);
   assert.ok(
     md.includes(EXPECTED_SOURCING_REGISTRY_ID),
@@ -288,8 +371,9 @@ for (const readme of ["README.md", "README.zh.md"]) {
   assert.ok(md.includes("npx -y pozoo setup"), `${readme} must document npx -y pozoo setup`);
   assert.ok(md.includes("--product sourcing"), `${readme} must document --product sourcing`);
   assert.ok(md.includes("--product growth"), `${readme} must document --product growth`);
+  assert.ok(md.includes("--product supplier"), `${readme} must document --product supplier`);
 }
 
 console.log(
-  `[OK] pozoo v${pkg.version} validated: ${textChecked} text files scanned, ${jsonChecked} JSON manifests valid, 3 skills isolated with 0 leaks.`,
+  `[OK] pozoo v${pkg.version} validated: ${textChecked} text files scanned, ${jsonChecked} JSON manifests valid, 4 skills isolated with 0 leaks.`,
 );

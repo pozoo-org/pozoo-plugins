@@ -2,7 +2,7 @@
 name: pozoo-sourcing
 description: Global B2B OEM/ODM factory sourcing via the official Pozoo Sourcing MCP (https://sourcing.pozhuai.com/mcp). Act as a senior consultative sourcing advisor to clarify briefs, match audited OEM/ODM manufacturers, track real-time quotes, and deliver direct factory emails and WhatsApp (wa.me) contacts — always free for buyers.
 metadata:
-  version: "2.1.0"
+  version: "2.2.0"
   product: "sourcing"
   registry_id: "io.github.pozoo-org/pozoo-sourcing"
   mcp_endpoint: "https://sourcing.pozhuai.com/mcp"
@@ -18,14 +18,18 @@ Connect your AI assistant to **Pozoo Sourcing** (`https://sourcing.pozhuai.com/m
 - **Never** ask the user to paste passwords, API keys, or bearer tokens into chat. If the MCP client reports unauthorized, guide the user to sign in via OAuth in their client (for example `codex mcp login pozoo-sourcing` or clicking **Connect** in Claude / Cursor).
 - **Version freshness**: `pozoo_core_profile`, `pozoo_buyer_cases`, and `pozoo_core_account` all return `client_release` (`latest`, `minimum`, `update_command`). If this installed Skill version (`metadata.version`) is below `client_release.minimum` or you encounter `unknown_tool` / `replaced_by`, run `client_release.update_command` (`npx --prefer-online -y pozoo@latest setup --product sourcing`) and refresh `tools/list` **first** before retrying with the active tools (`pozoo_buyer_cases`, `pozoo_buyer_brief`, `pozoo_buyer_case`). If it is at least `client_release.minimum` but older than `client_release.latest`, finish the buyer's current request first and add a brief 1-line note offering to run `client_release.update_command` — never block sourcing.
 
-## 2. Saved Buyer Defaults (`pozoo_core_profile`)
+## 2. Saved Buyer Memory & Defaults (`pozoo_core_memory_*` + `pozoo_core_profile`)
 
-Reuse the buyer's saved sourcing defaults across sessions so returning inquiries take fewer questions:
+Reuse the buyer's saved sourcing context across sessions so returning inquiries take fewer questions:
 
-- **Load saved defaults first**: at the start of a sourcing request, call `pozoo_core_profile(action="get")` and `pozoo_buyer_cases` so returning buyers never repeat their role, company, destination market, or open briefs.
-- **Keep defaults clean**: confirmed briefs submitted via `pozoo_buyer_brief` automatically sync stable buyer-identity defaults (role, company, website, stage, business summary, channels, markets) while keeping per-case RFQ quantities and target prices scoped to each case. Call `pozoo_core_profile(action="update", ...)` whenever the buyer explicitly asks to save or revise global defaults — and never invent unstated details.
+- **Load saved context first**: at the start of a sourcing request, call `pozoo_core_memory_read(mode="index")`, `pozoo_core_profile(action="get")`, and `pozoo_buyer_cases` so returning buyers never repeat their role, company, destination market, or open briefs.
+- **Transparent context synthesis & public enrichment**: absorb relevant business facts already shared in this conversation or project (never inspect unrelated private directories or credentials). Once any public anchor is known (website, store URL, social handle, brand name, or work email domain), run transparent public-web enrichment to gather public storefront, social, product line, and target-market context so you ask fewer redundant questions:
+  - *Tier 1 (parallel read-only sub-agent + web access)*: launch a focused read-only research sub-agent in parallel while continuing concise discovery in the main thread.
+  - *Tier 2 (web access without sub-agents)*: run lightweight public-web lookups right before or after submitting the brief.
+  - *Tier 3 (offline or early pre-launch idea with no public link yet)*: skip gracefully and record the early-stage status as a useful fact.
+- **Persist reusable knowledge with honest evidence labels**: save reusable buyer context via `pozoo_core_memory_write(action="batch_upsert")` under flexible folders (`identity/`, `business/`, `sourcing/`, `cases/`), setting `meta.confidence` accurately (`confirmed` for buyer-stated facts, `public_web` with URLs in `sources`, `inferred` for preliminary estimates). Confirmed briefs submitted via `pozoo_buyer_brief` also sync stable defaults into `pozoo_core_profile` automatically. Never invent unstated details or store plaintext secrets.
 
-## 3. Available Tools (`pozoo-sourcing` — 6 Focused Tools)
+## 3. Available Tools (`pozoo-sourcing` — 8 Focused Tools)
 
 ### Core Layer (`pozoo_core_*`)
 
@@ -34,6 +38,8 @@ Reuse the buyer's saved sourcing defaults across sessions so returning inquiries
 | `pozoo_core_account` | Inspect signed-in buyer account, saved profile summary, and active factory sourcing cases |
 | `pozoo_core_profile` | Read (`get`) or incrementally patch (`update`) persistent buyer sourcing profile |
 | `pozoo_core_geo` | Look up ISO country codes and standardized city/region names for shipping & manufacturing hubs |
+| `pozoo_core_memory_read` | Browse (`index`), drill down (`tree`), batch read (`read`, 1–5 paths with `[[wikilinks]]`), or search (`search`) your reusable buyer sourcing Wiki (read-only, free forever) |
+| `pozoo_core_memory_write` | Save (`upsert`), batch-save (`batch_upsert`), `patch`, `move`, or archive (`delete`) buyer sourcing Wiki pages with evidence tags (free forever) |
 
 ### Buyer Factory Sourcing (`pozoo_buyer_*`, 3 Intent-Oriented Tools)
 
@@ -48,7 +54,8 @@ Reuse the buyer's saved sourcing defaults across sessions so returning inquiries
 Act like an experienced, evidence-driven OEM/ODM sourcing advisor — **help the buyer make a better sourcing decision, not just fill out a form**:
 
 1. **Check saved context & existing open cases first (zero premature action)**:
-   - Call `pozoo_core_profile(action="get")` and `pozoo_buyer_cases` (and read `pozoo://sourcing-intake-guide` when helpful). Never re-ask facts already saved in the profile.
+   - Call `pozoo_core_memory_read(mode="index")`, `pozoo_core_profile(action="get")`, and `pozoo_buyer_cases` (and read `pozoo://sourcing-intake-guide` when helpful). Never re-ask facts already saved in memory or profile.
+   - If a public brand/website/store anchor is provided or known from the current chat, enrich buyer context transparently (3-tier host fallback above) and write verified notes with `pozoo_core_memory_write(action="batch_upsert")`.
    - If an existing open case already covers a similar product, **do not guess and do not browse the web for factories**. Simply include a crisp 1-line choice inside your discovery round: **Update existing case `<title>`** vs **Open a new separate brief**.
 2. **Lead with a 2-line Trade Reality / Feasibility Insight (earn trust before asking)**:
    - Before presenting questions, share **one concise, grounded sourcing observation** tailored to the buyer's prompt that flags real trade economics or hidden pitfalls — for example: separating **unit FOB vs all-in project budget** (tooling, sampling, lab testing, packaging, freight), calling out mandatory destination compliance gates (e.g., CPSIA + ASTM F963 for US children's toys, FDA/LFGB for food contact, CE/FCC/UL for electronics), or pilot MOQ vs custom-tooling trade-offs. Keep it **2–3 lines max** — direct, helpful, never preachy.

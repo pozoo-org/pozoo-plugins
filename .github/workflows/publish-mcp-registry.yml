@@ -14,6 +14,7 @@ on:
         options:
           - all
           - sourcing
+          - supplier
           - unified
 
 concurrency:
@@ -28,6 +29,7 @@ env:
   MCP_PUBLISHER_VERSION: v1.8.42
   UNIFIED_MANIFEST_PATH: mcp-registry/server.json
   SOURCING_MANIFEST_PATH: mcp-registry/sourcing.server.json
+  SUPPLIER_MANIFEST_PATH: mcp-registry/supplier.server.json
 
 jobs:
   publish:
@@ -72,6 +74,7 @@ jobs:
           set -euo pipefail
           ./mcp-publisher validate "${UNIFIED_MANIFEST_PATH}"
           ./mcp-publisher validate "${SOURCING_MANIFEST_PATH}"
+          ./mcp-publisher validate "${SUPPLIER_MANIFEST_PATH}"
 
       - name: Authenticate via GitHub OIDC and publish
         if: inputs.dry_run == false
@@ -80,7 +83,7 @@ jobs:
         run: |
           set -euo pipefail
           case "${PUBLISH_TARGET}" in
-            all|unified|sourcing) ;;
+            all|unified|sourcing|supplier) ;;
             *)
               echo "Invalid PUBLISH_TARGET: ${PUBLISH_TARGET}" >&2
               exit 1
@@ -92,4 +95,7 @@ jobs:
           fi
           if [ "${PUBLISH_TARGET}" = "all" ] || [ "${PUBLISH_TARGET}" = "sourcing" ]; then
             ./mcp-publisher publish --skip-existing "${SOURCING_MANIFEST_PATH}"
+          fi
+          if [ "${PUBLISH_TARGET}" = "all" ] || [ "${PUBLISH_TARGET}" = "supplier" ]; then
+            ./mcp-publisher publish --skip-existing "${SUPPLIER_MANIFEST_PATH}"
           fi

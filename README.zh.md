@@ -10,13 +10,16 @@
 
 ---
 
-## 场景产品、远端端点与能力矩阵（`v2.1.0`）
+## 场景产品、远端端点与能力矩阵（`v2.2.0`）
 
 | 产品参数 | MCP 服务名 | 远端 MCP 端点 | 安装 Skill 名 | 工具与资源口径 | 适用场景 |
 |---|---|---|---|---|---|
-| `--product sourcing` | `pozoo-sourcing` | `https://sourcing.pozhuai.com/mcp` | `pozoo-sourcing` | **6** 项工具（`3` 项 `pozoo_core_*` + `3` 项买方意图工具：`pozoo_buyer_cases`、`pozoo_buyer_brief`、`pozoo_buyer_case`） | 海外买方对接核验 OEM/ODM 工厂（永久免费） |
-| `--product growth` | `pozoo-growth` | `https://pozhuai.com/mcp/growth` | `pozoo-growth` | **13** 项工具（`3` 项 `pozoo_core_*` + `10` 项 `pozoo_seller_*`，含 `pozoo_seller_brand_radar`）+ **4** 份资源 | 中国外贸企业海外 B2B 买家、本土品牌雷达、达人、海关与建联获客 |
-| `--product all` *(默认)* | `pozoo` | `https://pozhuai.com/mcp` | `pozoo` | **17** 项工具（`4` 项 `pozoo_core_*` + `3` 项买方 + `10` 项卖方） | 双端全能入口 |
+| `--product sourcing` | `pozoo-sourcing` | `https://sourcing.pozhuai.com/mcp` | `pozoo-sourcing` | **8** 项工具（`5` 项 `pozoo_core_*` 含买方云端 Wiki 记忆 + `3` 项买方意图工具） | 海外买方对接核验 OEM/ODM 工厂（永久免费） |
+| `--product supplier` | `pozoo-supplier` | `https://supplier.pozhuai.com/mcp` | `pozoo-supplier` | **5** 项工具（`5` 项 `pozoo_core_*` 含供应商能力 Wiki 记忆）+ `pozoo://playbook/supplier-kb` | 供应商/工厂 6 层 24 维能力数字化、机密隔离与 `buyer_safe` AI 销售模拟（永久免费） |
+| `--product growth` | `pozoo-growth` | `https://pozhuai.com/mcp/growth` | `pozoo-growth` | **15** 项工具（`5` 项 `pozoo_core_*` + `10` 项 `pozoo_seller_*`，含 `pozoo_seller_brand_radar`）+ **4** 份资源 | 中国外贸企业海外 B2B 买家、本土品牌雷达、达人、海关与建联获客 |
+| `--product all` *(默认)* | `pozoo` | `https://pozhuai.com/mcp` | `pozoo` | **19** 项工具（`6` 项 `pozoo_core_*` + `3` 项买方 + `10` 项卖方） | 双端全能入口 |
+
+- **供应商数字化 Supplier（`https://supplier.pozhuai.com/mcp`）**：**5** 项永久免费工具，支持任意品类与多产品线自由组织、数据库级 `buyer_safe` / `internal_decision` 权限防火墙与按买家邮箱归档。
 
 - **外贸获客 Growth（`https://pozhuai.com/mcp/growth`）**：**13** 项聚焦增长工具（`3` 项核心 `pozoo_core_*` + `10` 项卖方 `pozoo_seller_*`，含 `pozoo_seller_brand_radar` 社媒反挖本土品牌雷达）+ **4** 份按需指南与定价资源（`pozoo://playbook/b2b`、`pozoo://playbook/growth-loop`、`pozoo://playbook/customs`、`pozoo://pricing/actions`）。
 - **买方寻源 Sourcing（`https://sourcing.pozhuai.com/mcp`）**：**6** 项买方专用工具（`3` 项核心 `pozoo_core_*` + `3` 项买方意图工具：`pozoo_buyer_cases`、`pozoo_buyer_brief`、`pozoo_buyer_case`）+ `pozoo://sourcing-intake-guide`。
@@ -31,6 +34,9 @@
 ```bash
 # 安装外贸获客专用 MCP 与 Skill（pozoo-growth）
 npx -y pozoo setup --product growth
+
+# 安装供应商数字化知识库专用 MCP 与 Skill（pozoo-supplier）
+npx -y pozoo setup --product supplier
 
 # 安装海外买方找工厂专用 MCP 与 Skill（pozoo-sourcing）
 npx -y pozoo setup --product sourcing

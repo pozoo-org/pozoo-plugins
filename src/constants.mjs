@@ -1,5 +1,5 @@
 export const PACKAGE_NAME = "pozoo";
-export const PACKAGE_VERSION = "2.1.0";
+export const PACKAGE_VERSION = "2.2.0";
 
 export const SUPPORTED_CLIENTS = ["codex", "claude", "cursor"];
 
@@ -36,6 +36,20 @@ export const PRODUCTS = {
     title: "Pozoo Growth",
     summary: "AI export growth MCP — overseas B2B buyer discovery, decision-maker research, 6-platform creator sourcing, customs intel & outreach",
     loginHint: "codex mcp login pozoo-growth",
+  },
+  supplier: {
+    id: "supplier",
+    serverName: "pozoo-supplier",
+    legacyServerNames: [],
+    skillName: "pozoo-supplier",
+    skillSourceDir: "supplier",
+    legacySkillNames: [],
+    registryId: "io.github.pozoo-org/pozoo-supplier",
+    mcpUrl: "https://supplier.pozhuai.com/mcp",
+    websiteUrl: "https://supplier.pozhuai.com/mcp-setup",
+    title: "Pozoo Supplier",
+    summary: "Supplier & factory AI digitalization MCP — 6-layer capability Wiki, confidentiality isolation, and buyer-safe sales simulation (free)",
+    loginHint: "codex mcp login pozoo-supplier",
   },
   all: {
     id: "all",

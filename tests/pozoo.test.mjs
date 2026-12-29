@@ -18,13 +18,16 @@ test("pozoo CLI --version, --help, and resolveProduct work offline", async () =>
 
   const help = await runPozooCli(["--help"]);
   assert.equal(help.exitCode, 0);
-  assert.match(help.text, /--product sourcing\|growth\|all/);
+  assert.match(help.text, /--product sourcing\|supplier\|growth\|all/);
   assert.match(help.text, /https:\/\/sourcing\.pozhuai\.com\/mcp/);
+  assert.match(help.text, /https:\/\/supplier\.pozhuai\.com\/mcp/);
   assert.match(help.text, /https:\/\/pozhuai\.com\/mcp\/growth/);
 
   assert.equal(resolveProduct().id, "all");
   assert.equal(resolveProduct("sourcing").serverName, "pozoo-sourcing");
   assert.equal(resolveProduct("sourcing").registryId, "io.github.pozoo-org/pozoo-sourcing");
+  assert.equal(resolveProduct("supplier").serverName, "pozoo-supplier");
+  assert.equal(resolveProduct("supplier").registryId, "io.github.pozoo-org/pozoo-supplier");
   assert.equal(resolveProduct("growth").serverName, "pozoo-growth");
   assert.throws(() => resolveProduct("invalid"), /Unknown product/);
 });
