@@ -2,7 +2,7 @@
 name: pozoo
 description: Dual-sided global B2B trade & factory sourcing via the official Pozoo MCP (https://pozhuai.com/mcp, registry io.github.pozoo-org/pozoo). Covers both (1) Buyer Sourcing — find/vet OEM/ODM factories, FOB quotes, direct factory WhatsApp (always 0 credits) and (2) Seller Growth — overseas B2B buyer discovery, decision-maker emails, 6-platform creator sourcing, global customs intelligence, and own-mailbox outreach (找工厂 / 海外采购 / 寻源 / 外贸获客 / 查海关数据 / 找海外达人).
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
   registry_id: "io.github.pozoo-org/pozoo"
   mcp_endpoint: "https://pozhuai.com/mcp"
 ---
@@ -47,7 +47,7 @@ Reuse saved business defaults across sessions so returning workflows take fewer 
 | `pozoo_core_perspective` | Inspect (`get`) or switch (`set`) active MCP perspective (`buyer` / `seller` / `all`) |
 | `pozoo_core_geo` | Look up ISO country codes and standardized city IDs for target markets |
 | `pozoo_core_memory_read` | Browse (`index`), drill down (`tree`), batch read (`read`), or search (`search`) buyer or supplier cloud Wiki memory (`0` credits, read-only; pass `audience="buyer_safe"` for external/simulated buyer replies) |
-| `pozoo_core_memory_write` | Save (`upsert`/`batch_upsert`), `patch`, `move`, or archive (`delete`) structured Wiki pages (`0` credits). Defaults to `private_self` — tag cost floors/loss logs as `internal_decision`, public specs as `buyer_safe` (read `pozoo://playbook/supplier-kb` for supplier setup) |
+| `pozoo_core_memory_write` | Save (`action="upsert"`/`action="batch_upsert"`), `action="patch"`, `action="move"`, or archive (`action="delete"`) structured Wiki pages (`0` credits; always pass `action=`, not `mode=`). Defaults to `private_self` — tag cost floors/loss logs as `internal_decision`, keep `buyers/*` strictly `private_self`/`internal_decision` (never `buyer_safe`), and read `pozoo://playbook/supplier-kb` + `pozoo://templates/supplier-tables` with `server="pozoo"` for supplier setup (skip consumer email domains like gmail/outlook/qq/163 during buyer domain lookups) |
 
 ### Buyer Sourcing (`pozoo_buyer_*`, 3 intent-oriented tools — always 0 credits forever)
 

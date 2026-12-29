@@ -10,7 +10,7 @@
 
 ---
 
-## Products, Endpoints & Capabilities (`v2.2.0`)
+## Products, Endpoints & Capabilities (`v2.3.0`)
 
 | Product Flag | MCP Server Name | Remote Endpoint | Skill Name | Tools & Resources | Best For |
 |---|---|---|---|---|---|

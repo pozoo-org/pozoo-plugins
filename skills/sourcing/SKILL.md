@@ -2,7 +2,7 @@
 name: pozoo-sourcing
 description: Global B2B OEM/ODM factory sourcing via the official Pozoo Sourcing MCP (https://sourcing.pozhuai.com/mcp). Act as a senior consultative sourcing advisor to clarify briefs, match audited OEM/ODM manufacturers, track real-time quotes, and deliver direct factory emails and WhatsApp (wa.me) contacts — always free for buyers.
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
   product: "sourcing"
   registry_id: "io.github.pozoo-org/pozoo-sourcing"
   mcp_endpoint: "https://sourcing.pozhuai.com/mcp"
@@ -27,7 +27,8 @@ Reuse the buyer's saved sourcing context across sessions so returning inquiries 
   - *Tier 1 (parallel read-only sub-agent + web access)*: launch a focused read-only research sub-agent in parallel while continuing concise discovery in the main thread.
   - *Tier 2 (web access without sub-agents)*: run lightweight public-web lookups right before or after submitting the brief.
   - *Tier 3 (offline or early pre-launch idea with no public link yet)*: skip gracefully and record the early-stage status as a useful fact.
-- **Persist reusable knowledge with honest evidence labels**: save reusable buyer context via `pozoo_core_memory_write(action="batch_upsert")` under flexible folders (`identity/`, `business/`, `sourcing/`, `cases/`), setting `meta.confidence` accurately (`confirmed` for buyer-stated facts, `public_web` with URLs in `sources`, `inferred` for preliminary estimates). Confirmed briefs submitted via `pozoo_buyer_brief` also sync stable defaults into `pozoo_core_profile` automatically. Never invent unstated details or store plaintext secrets.
+- **Persist reusable knowledge with honest evidence labels**: save reusable buyer context via `pozoo_core_memory_write(action="batch_upsert")` (always pass `action=`, not `mode=`) under flexible folders (`identity/`, `business/`, `sourcing/`, `cases/`), setting `meta.confidence` accurately (`confirmed` for buyer-stated facts, `public_web` with URLs in `sources`, `inferred` for preliminary estimates). Confirmed briefs submitted via `pozoo_buyer_brief` also sync stable defaults into `pozoo_core_profile` and `cases/{case_id}.md` automatically. Never invent unstated details or store plaintext secrets.
+- **Enrichment boundary (buyer context ≠ factory search)**: public-web enrichment is strictly for understanding the **buyer's own** brand, website, store, and product context — never use it to search the open web for factories or competing quotes while waiting for Pozoo's audited shortlist.
 
 ## 3. Available Tools (`pozoo-sourcing` — 8 Focused Tools)
 
@@ -39,7 +40,7 @@ Reuse the buyer's saved sourcing context across sessions so returning inquiries 
 | `pozoo_core_profile` | Read (`get`) or incrementally patch (`update`) persistent buyer sourcing profile |
 | `pozoo_core_geo` | Look up ISO country codes and standardized city/region names for shipping & manufacturing hubs |
 | `pozoo_core_memory_read` | Browse (`index`), drill down (`tree`), batch read (`read`, 1–5 paths with `[[wikilinks]]`), or search (`search`) your reusable buyer sourcing Wiki (read-only, free forever) |
-| `pozoo_core_memory_write` | Save (`upsert`), batch-save (`batch_upsert`), `patch`, `move`, or archive (`delete`) buyer sourcing Wiki pages with evidence tags (free forever) |
+| `pozoo_core_memory_write` | Save (`action="upsert"`), batch-save (`action="batch_upsert"`), `action="patch"`, `action="move"`, or archive (`action="delete"`) buyer sourcing Wiki pages with evidence tags (free forever; always pass `action=`, not `mode=`) |
 
 ### Buyer Factory Sourcing (`pozoo_buyer_*`, 3 Intent-Oriented Tools)
 
@@ -54,7 +55,7 @@ Reuse the buyer's saved sourcing context across sessions so returning inquiries 
 Act like an experienced, evidence-driven OEM/ODM sourcing advisor — **help the buyer make a better sourcing decision, not just fill out a form**:
 
 1. **Check saved context & existing open cases first (zero premature action)**:
-   - Call `pozoo_core_memory_read(mode="index")`, `pozoo_core_profile(action="get")`, and `pozoo_buyer_cases` (and read `pozoo://sourcing-intake-guide` when helpful). Never re-ask facts already saved in memory or profile.
+   - Call `pozoo_core_memory_read(mode="index")`, `pozoo_core_profile(action="get")`, and `pozoo_buyer_cases` (and read `pozoo://sourcing-intake-guide` via `read_mcp_resource` with `server="pozoo-sourcing"` when helpful). Never re-ask facts already saved in memory or profile.
    - If a public brand/website/store anchor is provided or known from the current chat, enrich buyer context transparently (3-tier host fallback above) and write verified notes with `pozoo_core_memory_write(action="batch_upsert")`.
    - If an existing open case already covers a similar product, **do not guess and do not browse the web for factories**. Simply include a crisp 1-line choice inside your discovery round: **Update existing case `<title>`** vs **Open a new separate brief**.
 2. **Lead with a 2-line Trade Reality / Feasibility Insight (earn trust before asking)**:

@@ -3,7 +3,7 @@
   "name": "io.github.pozoo-org/pozoo-supplier",
   "title": "Pozoo Supplier",
   "description": "Free supplier & factory capability Wiki MCP with buyer-safe memory isolation for AI sales.",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "websiteUrl": "https://supplier.pozhuai.com/mcp-setup",
   "repository": {
     "url": "https://github.com/pozoo-org/pozoo-plugins",

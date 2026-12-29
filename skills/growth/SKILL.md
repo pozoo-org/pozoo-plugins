@@ -2,7 +2,7 @@
 name: pozoo-growth
 description: AI export growth & overseas customer discovery via the official Pozoo Growth MCP (https://pozhuai.com/mcp/growth). Discover verified overseas B2B buyers and decision-maker emails, run 6-platform creator research (TikTok/Instagram/YouTube/Reddit/Threads/Twitch), query global customs importers and bills of lading, and manage own-mailbox 1-to-1 outreach (外贸获客 / 开发海外客户 / 查海关数据 / 找海外达人 / 找决策人邮箱).
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
   product: "growth"
   registry_id: "io.github.pozoo-org/pozoo"
   mcp_endpoint: "https://pozhuai.com/mcp/growth"
@@ -35,7 +35,7 @@ Reuse the team's saved export products, target markets, and buyer ICP across ses
 | `pozoo_core_profile` | Read (`get`) or incrementally patch (`update`) persistent exporter & ICP profile |
 | `pozoo_core_geo` | Look up ISO country codes and standardized city IDs/names for target export markets |
 | `pozoo_core_memory_read` | Browse (`index`), drill down (`tree`), batch read (`read`), or search (`search`) your reusable company Wiki (`audience="buyer_safe"` excludes internal notes) |
-| `pozoo_core_memory_write` | Save (`upsert`/`batch_upsert`), `patch`, `move`, or archive (`delete`) company Wiki pages (0 credits). **Defaults to `private_self`** — explicitly tag cost floors, margins, and loss logs as `internal_decision`; only tag public-ready facts as `buyer_safe` |
+| `pozoo_core_memory_write` | Save (`action="upsert"` / `action="batch_upsert"`), `action="patch"`, `action="move"`, or archive (`action="delete"`) company Wiki pages (0 credits; always pass `action=`, not `mode=`). **Defaults to `private_self`** — explicitly tag cost floors, margins, and loss logs as `internal_decision`; only tag public-ready facts as `buyer_safe` |
 
 ### Overseas Acquisition & Trade Intelligence (`pozoo_seller_*`)
 

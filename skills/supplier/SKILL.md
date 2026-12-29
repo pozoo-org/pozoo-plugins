@@ -2,7 +2,7 @@
 name: pozoo-supplier
 description: Supplier & factory AI digitalization via the official Pozoo Supplier MCP (https://supplier.pozhuai.com/mcp). Turn raw catalogs, quotes, chat logs, and real production experience into a flexible 6-layer 24-dimension cloud Wiki with database-enforced confidentiality (buyer_safe vs internal_decision), stale-schedule TTL tracking, and per-buyer email memory archives for consultative AI sales simulation (供应商数字化 / 工厂知识库 / AI 销售顾问 / 能力档案).
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
   product: "supplier"
   registry_id: "io.github.pozoo-org/pozoo-supplier"
   mcp_endpoint: "https://supplier.pozhuai.com/mcp"
@@ -27,9 +27,11 @@ Connect your AI assistant to **Pozoo Supplier** (`https://supplier.pozhuai.com/m
 | `pozoo_core_profile` | Read (`get`) or incrementally update (`update`) basic company contact defaults (company, website, WhatsApp, country, core products, certifications) |
 | `pozoo_core_geo` | Look up ISO country codes and standardized city/region names for export markets and factory hubs |
 | `pozoo_core_memory_read` | Browse (`index`), drill down (`tree`), batch read (`read`, 1–5 paths with `[[wikilinks]]`, backlinks & `is_stale`), or search (`search`) your supplier Wiki — pass `audience="buyer_safe"` for all external/simulated buyer replies |
-| `pozoo_core_memory_write` | Save (`upsert`), atomically save up to 15 pages (`batch_upsert`), `patch`, `move` (auto-rewriting `[[wikilinks]]`), or archive (`delete`) Wiki pages with optimistic revision checks |
+| `pozoo_core_memory_write` | Save (`action="upsert"`), atomically save up to 15 pages (`action="batch_upsert"`), `action="patch"`, `action="move"` (auto-rewriting `[[wikilinks]]`), or archive (`action="delete"`) Wiki pages with optimistic revision checks — always pass `action=` (not `mode=`) |
 
-Read the full reference resource `pozoo://playbook/supplier-kb` before structuring a new supplier workspace.
+Read both reference resources before structuring a new supplier workspace (always specify `server="pozoo-supplier"` when calling `read_mcp_resource`):
+- `pozoo://playbook/supplier-kb` — 6-layer methodology & firewall discipline
+- `pozoo://templates/supplier-tables` — ready-to-fill Markdown templates for all 7 decision tables, `buyers/` dossier, 3-stage quote rules, and onboarding checklist
 
 ## 3. Flexible Wiki Organization (Any Industry, 1 to N Product Lines)
 
@@ -47,8 +49,8 @@ You decide how to organize folders cleanly based on the supplier's actual busine
 
 Tag every page accurately so sensitive commercial knowledge stays protected by PostgreSQL:
 
-- **`private_self`** *(default when omitted)*: working drafts, raw ingestion notes, unconfirmed public assumptions, and prep checklists.
-- **`buyer_safe`**: customer-facing product definitions, process capabilities, certification coverage scopes, standard MOQ/lead-time ranges, and approved case highlights. Safe for external buyers, AI sales simulation, and read-only share links.
+- **`private_self`** *(default when omitted)*: working drafts, raw ingestion notes, unconfirmed public assumptions, prep checklists, and individual buyer dossiers (`buyers/*`).
+- **`buyer_safe`**: customer-facing product definitions, process capabilities, certification coverage scopes, standard MOQ/lead-time ranges, and approved case highlights. Safe for external buyers, AI sales simulation, and read-only share links. **Hard rule: `buyers/*` paths are strictly forbidden from `buyer_safe` and rejected by the server — keep every buyer archive `private_self` or `internal_decision`.**
 - **`internal_decision`**: **true cost structures, floor prices, margin targets, unannounced yield/defect weaknesses, lost-order postmortems, and internal buyer qualification notes.** Never visible when reading with `audience="buyer_safe"` or via public share links.
 
 ## 5. Anti-Cold-Start Ingestion Harness (Raw Materials → 6 Layers · 24 Dimensions)
@@ -74,5 +76,6 @@ Factories rarely have tidy documentation — never dump a 30-question form on a 
 When responding to or simulating an incoming overseas buyer inquiry:
 
 1. **Always enforce `audience="buyer_safe"`**: call `pozoo_core_memory_read(..., audience="buyer_safe")` so confidential costs, floor prices, and loss logs are strictly excluded by the database.
-2. **Archive every buyer by email**: check/create `buyers/<email-slug>/` (`_overview.md` + profile/inquiry history). If a buyer provides a public website, storefront, or social handle, transparently research public context (`confirmed` / `public_web` / `inferred`) and record internal qualification notes separately as `internal_decision` (when in owner mode). Never leak one buyer's details into another buyer's reply.
-3. **Follow the 4-step consultative loop**: (1) Understand the buyer's business & real outcome goal → (2) Clarify product/market compliance & feasibility → (3) Recommend matching capabilities honestly (flagging `conditional`/`needs_rd` limits and any `is_stale: true` dynamic lead time for human confirmation) → (4) Log verified deal/loss outcomes back into Layer 6 experience pages.
+2. **Archive every buyer by email**: check/create `buyers/<email-slug>/` (`_overview.md` + profile/inquiry history, always tagged `private_self` or `internal_decision` — never `buyer_safe`). When enriching a buyer's background, **only use a corporate email domain** (never research consumer domains such as `gmail.com`, `outlook.com`, `hotmail.com`, `yahoo.com`, `icloud.com`, `qq.com`, or `163.com` as company websites). If a buyer provides a public website, storefront, or social handle, transparently research public context (`confirmed` / `public_web` / `inferred`). Never leak one buyer's details into another buyer's reply.
+3. **3-stage quote discipline & natural phrasing**: separate *(a) Estimate* (indicative historical range, clearly non-binding), *(b) Formal Quote* (requires sales/PMC confirmation against live schedule & MOQ), and *(c) Negotiation* (discounts, net terms, rush waivers require management sign-off). In buyer-facing drafts, phrase risks and schedule checks naturally in plain business language — **never leak internal flag names** (`buyer_safe`, `internal_decision`, `is_stale`, SQL rules) to the buyer.
+4. **Follow the 4-step consultative loop**: (1) Understand the buyer's business & real outcome goal → (2) Clarify product/market compliance & feasibility → (3) Recommend matching capabilities honestly (flagging `conditional`/`needs_rd` limits and expired dynamic lead times for human confirmation) → (4) Log verified deal/loss outcomes back into Layer 6 experience pages.
