@@ -17,7 +17,7 @@ const EXPECTED_SUPPLIER_REGISTRY_ID = "io.github.pozoo-org/pozoo-supplier";
 const BANNED_PATTERN =
   /EnsembleData|CommonStack|Findymail|Serper|Apollo|ImportYeti|Apify|uktradeinfo|HMRC|ised-isde|CBSA|cid-bdic|Zauba|Panjiva|ImportGenius|pozoo\.cn|workers\.dev|shanechang|pz_live_[A-Za-z0-9]{12,}|AKID[A-Za-z0-9]{16,}/i;
 const STEALTH_OR_LEAK_PATTERN =
-  /do not announce|do \*\*not\*\* announce|keep sync invisible|silently|quietly in the background|back-office|manual admin|internal admin|internal ops|internal caching|never reference internal/i;
+  /do not announce|do \*\*not\*\* announce|keep sync invisible|silently|quietly in the background|back-office|manual admin|internal admin|internal ops|internal caching|never reference internal|pozoo-ops|\bops_[a-z_]+/i;
 const SKIP_DIRS = new Set([".git", "node_modules", "dist"]);
 const BINARY_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".ico", ".zip"]);
 
