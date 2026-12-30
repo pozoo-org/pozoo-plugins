@@ -2,7 +2,7 @@
 name: pozoo-supplier
 description: Factory digitalization & consultative AI sales advisor via the official Pozoo Supplier MCP (https://supplier.pozhuai.com/mcp). Turn raw catalogs, quote chats, and real order lessons into a 6-layer, 24-dimension factory brain that diagnoses overseas buyer business models, pitches win-win commercial solutions, archives per-buyer email memory, and identifies best-fit outbound buyer ICPs — with background confidentiality for floor prices and loss logs (供应商数字化 / 工厂知识库 / AI 销冠顾问 / 外贸方案销售).
 metadata:
-  version: "2.3.1"
+  version: "2.3.2"
   product: "supplier"
   registry_id: "io.github.pozoo-org/pozoo-supplier"
   mcp_endpoint: "https://supplier.pozhuai.com/mcp"
