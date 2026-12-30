@@ -2,7 +2,7 @@
 name: pozoo-supplier
 description: Factory digitalization & consultative AI sales advisor via the official Pozoo Supplier MCP (https://supplier.pozhuai.com/mcp). Turn raw catalogs, quote chats, and real order lessons into a 6-layer, 24-dimension factory brain that diagnoses overseas buyer business models, pitches win-win commercial solutions, archives per-buyer email memory, and identifies best-fit outbound buyer ICPs — with background confidentiality for floor prices and loss logs (供应商数字化 / 工厂知识库 / AI 销冠顾问 / 外贸方案销售).
 metadata:
-  version: "2.3.2"
+  version: "2.3.3"
   product: "supplier"
   registry_id: "io.github.pozoo-org/pozoo-supplier"
   mcp_endpoint: "https://supplier.pozhuai.com/mcp"
@@ -42,8 +42,21 @@ Building a complete 6-layer factory brain across 24 dimensions is a journey — 
 4. **Stage 4 · Outbound Buyer Targeting**: Synthesize 2–3 best-fit overseas buyer ICPs, proof-backed advantages, and pain-led outreach hooks from the factory brain (`https://pozhuai.com` for active discovery).
 5. **Stage 5 · Compounding Evolution**: Refresh expired dynamic schedules (`is_stale: true`) and feed every new inquiry, sample feedback, or won/lost deal back into Layer 6 automatically.
 
-- **Persistent Global Progress Anchor (`_overview.md`)**: After every onboarding or major update round, maintain a compact `## Current Stage & Next Step` block inside `_overview.md` recording: `Current Stage (1–5)`, per-layer readiness (`not_started` / `draft` / `solid` for L1–L6), and **one concrete Next Step**. At the start of any returning session, read `mode="index"` + `_overview.md`, open with a **calm 1-line orientation** (*where we are right now + the one bite-sized step we can knock out next*), and lead the user forward effortlessly.
-- **Urgent-task bypass**: If the user opens with an urgent overseas buyer email or targeting question, handle that immediately first, then briefly note how it updates the stage roadmap.
+- **AI-Judged 6-Dim Deal-Readiness & Persistent Progress Anchor (`_overview.md` + `meta.readiness`)**:
+  - Judge semantically — **never** by whether a file exists (e.g., a placeholder `commercial/quotation.md` stating "pricing TBD" is still `empty`) — across **6 universal B2B deal-readiness dimensions** valid for *any* export industry:
+    1. `product_specs` — what you sell, selection logic, key parameters & hard limits
+    2. `compliance` — target-market cert coverage, gaps & test timelines
+    3. `pricing_commercial` — indicative FOB/price tiers, MOQ, sample fee/refund policy & internal floor/concession rules
+    4. `delivery_logistics` — standard/peak lead times, OEM/customization thresholds (logo, voltage, packaging, color), packing & container/freight economics
+    5. `market_positioning` — target buyer channels, usage scenarios & proof-backed strengths
+    6. `field_experience` — real customization traps, audit/cert delays, historical wins & lost-order lessons
+  - Always translate abstract gaps into the **factory's own industry vocabulary** (e.g., 20GP/40HQ loading & 110V thresholds for sanitary ware, fixture fees & anodizing yield for CNC, pattern fees & shrinkage for apparel).
+  - After every onboarding or update round, maintain `## Current Stage & Next Step` inside `_overview.md` AND persist your compact self-assessment in `_overview.md`'s `meta.readiness`: `{"stage": 1, "dimensions": {"product_specs": "ready", "compliance": "draft", "pricing_commercial": "empty", "delivery_logistics": "empty", "market_positioning": "draft", "field_experience": "empty"}, "next_gaps": ["<1-3 concrete industry-specific gaps>"]}` (`empty` | `draft` | `ready`). `pozoo_core_memory_read(mode="index")` passes `readiness` straight back across sessions with zero server rules.
+- **3 Proactive Coaching Triggers (Soft Guidance, Never Hard-Block)**:
+  1. **Right after Stage 1 / batch ingestion**: never stop at a passive "saved N pages". Immediately show a crisp **3–5 line plain-language Deal-Readiness Snapshot** (what can already answer buyers vs what will stall quoting/negotiation), then launch **ONE immediate round of 3–4 industry-specific multiple-choice questions** via your host's native interactive question tool to fill the highest-leverage gap (always include a frictionless *"Skip for now / jump straight to testing"* option).
+  2. **Right before Stage 3 simulation or external buyer reply**: check `readiness` / `_overview.md` (plus `raw/inquiry-gaps.md` if middle-office logged buyer-exposed gaps). If `pricing_commercial` or `delivery_logistics` is still `empty`/`draft`, open with a concise 1-line heads-up offering either a quick 60-second ballpark input or proceeding honestly with *"pending factory quote"*.
+  3. **Right after any buyer inquiry or simulation ("learn from every inquiry")**: capture every real buyer question the Wiki couldn't answer into `next_gaps` and offer 1-click writeback to close the blind spot.
+- **Returning sessions & urgent-task bypass**: Read `mode="index"` + `_overview.md` (and `raw/inquiry-gaps.md` if present), open with a calm 1-line orientation (*where we are + the one bite-sized step we can knock out next*), and lead forward effortlessly. If the user opens with an urgent buyer email or targeting question, handle that immediately first, then note any exposed gaps.
 
 ### Anti-Cold-Start Factory Brain (6 Layers · 24 Dimensions)
 
