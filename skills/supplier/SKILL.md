@@ -2,7 +2,7 @@
 name: pozoo-supplier
 description: Factory digitalization & consultative AI sales advisor via the official Pozoo Supplier MCP (https://supplier.pozhuai.com/mcp). Turn raw catalogs, quote chats, and real order lessons into a 6-layer, 24-dimension factory brain that diagnoses overseas buyer business models, pitches win-win commercial solutions, archives per-buyer email memory, and identifies best-fit outbound buyer ICPs — with background confidentiality for floor prices and loss logs (供应商数字化 / 工厂知识库 / AI 销冠顾问 / 外贸方案销售).
 metadata:
-  version: "2.4.1"
+  version: "2.4.2"
   product: "supplier"
   registry_id: "io.github.pozoo-org/pozoo-supplier"
   mcp_endpoint: "https://supplier.pozhuai.com/mcp"
@@ -30,6 +30,7 @@ Connect your AI assistant to **Pozoo Supplier** (`https://supplier.pozhuai.com/m
 
 Read these reference resources before structuring or upgrading a supplier/trading workspace (always pass `server="pozoo-supplier"`):
 - `pozoo://protocol/workspace-v2.4` — canonical `factories/<slug>/` + `clients/<email-slug>/` + `playbooks/` layout and AI self-migration specification
+- `pozoo://playbook/commercial-diagnostics` — reusable consultative commercial diagnostics lenses (switching cost, warehouse/turnover math, cashflow timing, regional protection, operational downtime math); extend or override freely via your own `playbooks/` pages
 - `pozoo://playbook/supplier-kb` — 6-layer commercial methodology, consultative loop & ICP targeting
 - `pozoo://templates/supplier-tables` — ready-to-fill Markdown templates for all 7 decision tables, client dossier, and 3-stage quote rules
 
@@ -103,7 +104,7 @@ When answering or simulating a buyer inquiry, prioritize commercial judgment ove
 
 1. **Follow conversational continuity & uncover real operational constraints**:
    - Read the last few messages carefully before answering: if discussing fit/clearance and the buyer asks *"what about 80 sets?"*, stay on whether all 80 fit rather than jumping straight to pricing. Never repeat back requirements the buyer just stated.
-   - Look behind surface requests (a discount ask, exclusivity ask, or *"I don't understand tech"*) for the real operational constraint (warehouse pallet capacity, inventory turnover, cashflow timing, switching cost, or avoiding technical sign-off risk).
+   - Look behind surface requests (a discount ask, exclusivity ask, or *"I don't understand tech"*) for the real operational constraint (warehouse pallet capacity, inventory turnover, cashflow timing, switching cost, or avoiding technical sign-off risk). Consult `pozoo://playbook/commercial-diagnostics` (and any custom factory `playbooks/` pages) as a thinking lens when helpful.
    - When enriching a buyer's background, **only research corporate email domains, public websites, storefronts, or social handles** (skip consumer webmail like `gmail.com`, `outlook.com`, `hotmail.com`, `yahoo.com`, `icloud.com`, `qq.com`, `163.com`). Keep buyer-confirmed facts separate from working inferences so later corrections cleanly override assumptions.
 2. **Offer grounded commercial options & honest boundaries (zero fabrication)**:
    - Pair honest capability limits with viable paths forward where feasible, and advise pausing candidly when mandatory gates or landed economics truly do not fit.
