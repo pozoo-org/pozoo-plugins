@@ -1180,6 +1180,56 @@ test("pozoo worker claims queued sales task outbound, executes local agent, and 
     assert.match(retryLogs.find((e) => e.event === "task_report_retry").error, /UND_ERR_SOCKET/);
     assert.ok(retryLogs.some((e) => e.event === "task_done"));
     assert.equal(retryReports.at(-1).resultSummary, "已基于完整话题给出三条建议");
+
+    // Verify DingTalk harvested attachments are archived straight to cloud /v1/sales/kb/assets (single source of truth)
+    // and the smart PDF/asset prompt harness is present for both buyer inbound and DingTalk mentions
+    const { archiveHarvestedAttachmentsToCloud } = await import("../src/worker.mjs");
+    const buyerPrompt = buildSalesTaskPrompt({
+      id: "sat_pdf_prompt",
+      workspaceSlug: "arrow",
+      threadId: "th_arrow_01",
+      kind: "inbound_message",
+      instruction: "Buyer asked for smart toilet catalog PDF",
+    });
+    assert.match(buyerPrompt, /pozoo_sales_kb_assets\(action="list", workspace_slug="arrow"\)/);
+    assert.match(buyerPrompt, /outboundIntent: \{ assetIds:/);
+
+    const tmpVaultDir = await fs.mkdtemp(path.join(os.tmpdir(), "pozoo-archive-test-"));
+    try {
+      const samplePdf = path.join(tmpVaultDir, "quote.pdf");
+      await fs.writeFile(samplePdf, Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n"));
+      const cloudCalls = [];
+      const archived = await archiveHarvestedAttachmentsToCloud({
+        apiOrigin: "https://api.pozhuai.com",
+        token: "tok_cloud_vault",
+        workspaceSlug: "arrow",
+        attachDir: tmpVaultDir,
+        harvestedFiles: [
+          { filePath: samplePdf, filename: "quote.pdf", ext: ".pdf", fullText: "ARROW FOB USD 288", pageCount: 3 },
+        ],
+        fetchImpl: async (url, init) => {
+          cloudCalls.push({ url: String(url), method: init.method, body: init.body });
+          if (init.method === "POST") {
+            return new Response(
+              JSON.stringify({ asset: { id: "ska_dt_001", folder: "dingtalk", visibility: "internal_decision" } }),
+              { status: 201, headers: { "Content-Type": "application/json" } },
+            );
+          }
+          return new Response(JSON.stringify({ asset: { id: "ska_dt_001" } }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        },
+      });
+      assert.equal(archived.length, 1);
+      assert.equal(archived[0].id, "ska_dt_001");
+      assert.equal(cloudCalls.length, 2);
+      assert.match(cloudCalls[0].url, /\/v1\/sales\/kb\/assets\?.*workspace=arrow.*folder=dingtalk.*visibility=internal_decision/);
+      assert.equal(cloudCalls[1].method, "PATCH");
+      assert.match(String(cloudCalls[1].body), /ARROW FOB USD 288/);
+    } finally {
+      await fs.rm(tmpVaultDir, { recursive: true, force: true });
+    }
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
