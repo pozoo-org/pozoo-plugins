@@ -864,7 +864,9 @@ export function buildSalesTaskPrompt(task, { mcpUrl = DEFAULT_MCP_URL } = {}) {
     );
   } else {
     lines.push(
-      `1. 先调用 pozoo_sales_get_thread(workspace_slug="${slug}", thread_id="${tid}")（同时查看返回的 outboundMode 与 globalAiPaused）与 pozoo_core_memory_read(mode="index", audience="buyer_safe") 通读历史对话与 6 层工厂知识库（优先查阅 factories/${slug}/ 与 playbooks/）。`,
+      slug !== "default"
+        ? `1. 先调用 pozoo_sales_get_thread(workspace_slug="${slug}", thread_id="${tid}")（查看返回的 outboundMode 与 globalAiPaused），并按统一分层知识树逐层读取：先读 factories/${slug}/_overview.md，再按需深入 factories/${slug}/factory/（L1–L6 产品/工艺/认证/报价）、factories/${slug}/sales/（本项目销售打法）与 playbooks/（全公司通用销冠底座），严禁串读其他无关项目目录。`
+        : `1. 先调用 pozoo_sales_get_thread(workspace_slug="${slug}", thread_id="${tid}")（查看返回的 outboundMode 与 globalAiPaused），并按统一分层知识树从根逐层读取：先调用 pozoo_core_memory_read(mode="index", audience="buyer_safe") 或读 _overview.md 定位目标项目目录 factories/<project>/_overview.md，再深入该项目的 factory/、sales/ 与通用 playbooks/。`,
       "2. 若存在官网或企业背景可做简明 B2B 核验（禁止编造未核实参数或认证）。",
       `3. 以资深外贸销冠视角起草地道买方母语回复（draftEn）与中文大意（draftZh），并调用 pozoo_sales_update_thread(workspace_slug="${slug}", thread_id="${tid}", task_id="${task?.id || ""}", ...) 写回结构化背调与需求清单：`,
       "   - 【有把握直接回复】若客户问题在 6 层知识库中已有明确依据、无底价/定制/独家等盲区，设 queue=\"auto\"；若工作区 outboundMode=\"autonomous_ai_live\" 且 thread.control=\"auto\"，同时传 auto_send=true 让系统直接自动回复海外 WhatsApp 客户！",
