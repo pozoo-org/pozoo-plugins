@@ -15,11 +15,24 @@ import path from "node:path";
 const DEFAULT_API_ORIGIN = "https://api.pozhuai.com";
 const DEFAULT_MCP_URL = "https://sales.pozhuai.com/mcp";
 const DEFAULT_RETRY_DELAYS_MS = [1000, 2000, 5000, 10000];
+const DEFAULT_REPORT_RETRY_DELAYS_MS = [500, 1500, 3000, 5000];
 const DEFAULT_LEASE_RENEW_MS = 20_000;
 const DEFAULT_TASK_TIMEOUT_MS = 10 * 60 * 1000;
 const DEFAULT_DWS_CONTEXT_TIMEOUT_MS = 15_000;
 // Strict allowlist for opaque DingTalk IDs passed to `dws` argv (never starts with '-', zero shell metachars)
 const SAFE_DINGTALK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9+/=_:.-]{3,179}$/;
+
+function formatErrorDetail(err) {
+  if (!(err instanceof Error)) return String(err || "unknown_error");
+  const cause = err.cause;
+  if (cause && typeof cause === "object") {
+    const code = cause.code ? String(cause.code) : "";
+    const msg = cause.message ? String(cause.message) : "";
+    const detail = [code, msg].filter(Boolean).join(": ");
+    if (detail) return `${err.message} (${detail})`;
+  }
+  return err.message || "unknown_error";
+}
 
 function sleep(ms, signal) {
   return new Promise((resolve) => {
@@ -530,7 +543,7 @@ export function buildSalesTaskPrompt(task, { mcpUrl = DEFAULT_MCP_URL } = {}) {
   if (kind === "dingtalk_mention") {
     lines.push(
       dtThreadCtx
-        ? "1. 上方不可信消息区已附上当前钉钉话题/会话的完整前后文（含话题主帖与其他同事发言，触发消息已标出），请先通读完整上下文理解前因后果，再按需调用 MCP 核对客户档案或工厂知识库（严禁泄露 private_self）。"
+        ? "1. 上方不可信消息区已附上当前钉钉话题/会话的完整前后文（含话题主帖与其他同事发言，触发消息已标出）。请先通读完整上下文：如果主帖背调与历史评论已足够高质量回答本轮提问，直接作答即可（不必多余调用 MCP，确保快速响应）；仅当确实缺少工厂底价/认证/交期政策或需写回知识库/客户草稿时，再按需调用 MCP（严禁泄露 private_self）。"
         : tid
           ? `1. 先调用 pozoo_sales_get_thread(workspace_slug="${slug}", thread_id="${tid}") 与 pozoo_core_memory_read(mode="index", audience="buyer_safe") 获取关联买方与工厂公开资料上下文（如需确认底价政策再谨慎查阅 internal_decision，严禁泄露 private_self）。`
           : `1. 先调用 pozoo_sales_list_threads(workspace_slug="${slug}") 与 pozoo_core_memory_read(mode="index", audience="buyer_safe") 查询相关买方线索与工厂资料。`,
@@ -691,31 +704,93 @@ function defaultCodexExecutor({ task, mcpUrl, codexModel, token, signal }) {
   });
 }
 
-async function postJson(fetchImpl, url, token, body, signal) {
-  const resp = await fetchImpl(url, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify(body),
-    signal,
-  });
-  const text = await resp.text();
-  let parsed = null;
+async function postJson(fetchImpl, url, token, body, signal, { timeoutMs = 20_000 } = {}) {
+  const reqCtrl = new AbortController();
+  let timedOut = false;
+  const onParentAbort = () => reqCtrl.abort();
+  if (signal) {
+    if (signal.aborted) {
+      reqCtrl.abort();
+    } else {
+      signal.addEventListener("abort", onParentAbort, { once: true });
+    }
+  }
+  const timer =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          reqCtrl.abort();
+        }, timeoutMs)
+      : null;
+  if (timer && typeof timer.unref === "function") timer.unref();
+
   try {
-    parsed = text ? JSON.parse(text) : {};
-  } catch {
-    parsed = { raw: text };
-  }
-  if (!resp.ok) {
-    const errMsg = parsed?.error?.message || parsed?.error?.code || `HTTP ${resp.status}`;
-    const err = new Error(errMsg);
-    err.status = resp.status;
+    const resp = await fetchImpl(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: reqCtrl.signal,
+    });
+    const text = await resp.text();
+    let parsed = null;
+    try {
+      parsed = text ? JSON.parse(text) : {};
+    } catch {
+      parsed = { raw: text };
+    }
+    if (!resp.ok) {
+      const errMsg = parsed?.error?.message || parsed?.error?.code || `HTTP ${resp.status}`;
+      const err = new Error(errMsg);
+      err.status = resp.status;
+      throw err;
+    }
+    return parsed;
+  } catch (err) {
+    if (timedOut && !signal?.aborted) {
+      const tErr = new Error(`Request timeout after ${timeoutMs}ms`);
+      tErr.code = "ETIMEDOUT";
+      throw tErr;
+    }
     throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+    signal?.removeEventListener("abort", onParentAbort);
   }
-  return parsed;
+}
+
+async function postJsonWithRetry(
+  fetchImpl,
+  url,
+  token,
+  body,
+  signal,
+  { timeoutMs = 20_000, retryDelaysMs = DEFAULT_REPORT_RETRY_DELAYS_MS, onRetry = () => {} } = {},
+) {
+  const delays = Array.isArray(retryDelaysMs) ? retryDelaysMs : [];
+  let lastErr = null;
+  for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+    try {
+      return await postJson(fetchImpl, url, token, body, signal, { timeoutMs });
+    } catch (err) {
+      lastErr = err;
+      const status = Number(err?.status || 0);
+      // Never retry caller abort or deterministic 4xx (e.g. 401/403/404/409 lease lost)
+      if (signal?.aborted || (status >= 400 && status < 500) || attempt >= delays.length) {
+        throw err;
+      }
+      const delayMs = Math.max(0, Number(delays[attempt]) || 0);
+      onRetry({ attempt: attempt + 1, delayMs, error: formatErrorDetail(err) });
+      if (delayMs > 0) {
+        await sleep(delayMs, signal);
+        if (signal?.aborted) throw err;
+      }
+    }
+  }
+  throw lastErr;
 }
 
 /**
@@ -737,6 +812,7 @@ export async function runSalesWorker({
   dwsContext = true,
   signal = undefined,
   retryDelaysMs = DEFAULT_RETRY_DELAYS_MS,
+  reportRetryDelaysMs = DEFAULT_REPORT_RETRY_DELAYS_MS,
   leaseRenewMs = DEFAULT_LEASE_RENEW_MS,
   taskTimeoutMs = DEFAULT_TASK_TIMEOUT_MS,
   onLog = () => {},
@@ -785,6 +861,7 @@ export async function runSalesWorker({
           waitSeconds: once ? 0 : effectiveWait,
         },
         signal,
+        { timeoutMs: Math.max(30_000, ((once ? 0 : effectiveWait) + 25) * 1000) },
       );
       retries = 0;
     } catch (err) {
@@ -795,7 +872,7 @@ export async function runSalesWorker({
       }
       const delay = retryDelaysMs[Math.min(retries, retryDelaysMs.length - 1)] ?? 5000;
       retries += 1;
-      onLog({ event: "worker_retry", delayMs: delay, error: err instanceof Error ? err.message : String(err) });
+      onLog({ event: "worker_retry", delayMs: delay, error: formatErrorDetail(err) });
       await sleep(delay, signal);
       if (once) break;
       continue;
@@ -824,6 +901,7 @@ export async function runSalesWorker({
           aiModel: safeModel || "Codex (Local Worker)",
         },
         signal,
+        { timeoutMs: 15_000 },
       );
     } catch (err) {
       if (err?.status === 409) {
@@ -861,6 +939,7 @@ export async function runSalesWorker({
           aiModel: safeModel || "Codex (Local Worker)",
         },
         taskCtrl.signal,
+        { timeoutMs: 15_000 },
       ).catch((err) => {
         if (err?.status === 409) {
           leaseLost = true;
@@ -924,41 +1003,40 @@ export async function runSalesWorker({
     processed += 1;
 
     try {
-      if (execResult?.ok) {
-        await postJson(
-          fetchImpl,
-          reportUrl,
-          cleanToken,
-          {
+      const reportBody = execResult?.ok
+        ? {
             workerId: wid,
             status: "done",
             progressNote: "已完成研判并同步至云端",
             aiModel: execResult.aiModel || safeModel || "Codex (Local Worker)",
             resultSummary: String(execResult.summary || "任务已完成").slice(0, 1800),
-          },
-          signal,
-        );
-        onLog({ event: "task_done", taskId: task.id, summary: execResult.summary || "" });
-      } else {
-        await postJson(
-          fetchImpl,
-          reportUrl,
-          cleanToken,
-          {
+          }
+        : {
             workerId: wid,
             status: "failed",
             progressNote: "本地 Codex 执行失败",
             error: String(execResult?.error || "unknown_worker_error").slice(0, 500),
-          },
-          signal,
-        );
+          };
+      await postJsonWithRetry(fetchImpl, reportUrl, cleanToken, reportBody, signal, {
+        timeoutMs: 20_000,
+        retryDelaysMs: reportRetryDelaysMs,
+        onRetry: ({ attempt, delayMs, error }) => {
+          onLog({ event: "task_report_retry", taskId: task.id, attempt, delayMs, error });
+        },
+      });
+      if (execResult?.ok) {
+        onLog({ event: "task_done", taskId: task.id, summary: execResult.summary || "" });
+      } else {
         onLog({ event: "task_failed", taskId: task.id, error: execResult?.error || "unknown_worker_error" });
       }
     } catch (reportErr) {
+      if (reportErr?.status === 401 || reportErr?.status === 403) {
+        throw reportErr;
+      }
       onLog({
         event: "task_report_error",
         taskId: task.id,
-        error: reportErr instanceof Error ? reportErr.message : String(reportErr),
+        error: formatErrorDetail(reportErr),
       });
     }
 

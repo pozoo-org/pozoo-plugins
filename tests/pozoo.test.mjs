@@ -15,6 +15,7 @@ import {
   fetchDingTalkThreadContext,
   formatDingTalkThreadContext,
   parseCodexJsonlLine,
+  runSalesWorker,
 } from "../src/worker.mjs";
 
 test("pozoo CLI --version, --help, and resolveProduct work offline", async () => {
@@ -1054,6 +1055,51 @@ test("pozoo worker claims queued sales task outbound, executes local agent, and 
       },
     );
     assert.equal(fallbackCtx, "");
+
+    // Verify final report retries transient `fetch failed` (e.g. stale keep-alive UND_ERR_SOCKET) and preserves Codex summary
+    let doneAttempts = 0;
+    const retryLogs = [];
+    const retryReports = [];
+    const flakyFetch = async (url, init) => {
+      const body = JSON.parse(init?.body || "{}");
+      if (String(url).endsWith("/v1/sales/worker/claim")) {
+        return new Response(
+          JSON.stringify({
+            task: { id: "sat_retry_01", workspaceSlug: "default", kind: "dingtalk_mention", instruction: "test" },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (body.status === "done") {
+        doneAttempts += 1;
+        if (doneAttempts <= 2) {
+          const err = new TypeError("fetch failed");
+          err.cause = { code: "UND_ERR_SOCKET", message: "other side closed" };
+          throw err;
+        }
+      }
+      retryReports.push(body);
+      return new Response(JSON.stringify({ task: { id: "sat_retry_01", ...body } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+    await runSalesWorker({
+      apiOrigin: "https://api.pozhuai.com",
+      token: "tok_retry_test",
+      workspaceSlug: "default",
+      once: true,
+      fetchImpl: flakyFetch,
+      dwsContext: false,
+      reportRetryDelaysMs: [1, 1, 1],
+      executor: async () => ({ ok: true, summary: "已基于完整话题给出三条建议" }),
+      onLog: (ev) => retryLogs.push(ev),
+    });
+    assert.equal(doneAttempts, 3);
+    assert.equal(retryLogs.filter((e) => e.event === "task_report_retry").length, 2);
+    assert.match(retryLogs.find((e) => e.event === "task_report_retry").error, /UND_ERR_SOCKET/);
+    assert.ok(retryLogs.some((e) => e.event === "task_done"));
+    assert.equal(retryReports.at(-1).resultSummary, "已基于完整话题给出三条建议");
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
