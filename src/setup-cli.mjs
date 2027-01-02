@@ -15,6 +15,7 @@ import {
 import { compareSemver, inspectInstalledSkill, installSkill, uninstallSkill } from "./install-skill.mjs";
 import { verifyRemoteMcpOAuth } from "./mcp-check.mjs";
 import { formatPrettyEvent, watchSourcingCase } from "./watch.mjs";
+import { runSalesWorker } from "./worker.mjs";
 
 const execFileAsync = promisify(execFile);
 const NPM_LATEST_URL = "https://registry.npmjs.org/pozoo/latest";
@@ -96,6 +97,14 @@ const VALUE_FLAGS = new Set([
   "timeout",
   "role",
   "base-url",
+  "api-origin",
+  "mcp-url",
+  "token",
+  "workspace",
+  "worker-id",
+  "label",
+  "codex-model",
+  "wait-seconds",
 ]);
 
 function parseArgs(argv) {
@@ -111,6 +120,7 @@ function parseArgs(argv) {
       token === "--json" ||
       token === "--skip-verify" ||
       token === "--force" ||
+      token === "--once" ||
       token === "--follow" ||
       token === "-f" ||
       token === "--pretty" ||
@@ -175,6 +185,7 @@ export function formatHelp() {
     "  pozoo prepare [--product sourcing|supplier|growth|all] [--clients codex,claude,cursor] [--force] [--json]",
     "  pozoo status [--product sourcing|supplier|growth|all] [--clients codex,claude,cursor] [--skip-verify] [--json]",
     "  pozoo watch <case_id> [--since-seq N] [--since-brief-revision N] [--max-events N | --follow] [--timeout SEC] [--role specialist|all] [--pretty] [--quiet]",
+    "  pozoo worker [--api-origin URL] [--workspace SLUG] [--token KEY] [--codex-model MODEL] [--once] [--json]",
     "  pozoo uninstall [--product sourcing|supplier|growth|all] [--clients codex,claude,cursor] [--json]",
     "",
     "Products (strictly isolated remote MCP + dedicated Skill, coexist cleanly):",
@@ -210,6 +221,7 @@ export async function runPozooCli(
     signal = undefined,
     retryDelaysMs = undefined,
     serverChunkSec = undefined,
+    workerExecutor = undefined,
   } = {},
 ) {
   const asJson = argv.includes("--json");
@@ -229,6 +241,47 @@ export async function runPozooCli(
 
     if (!cmd || cmd === "help" || flags.help || flags.h) {
       return { exitCode: 0, text: formatHelp() };
+    }
+
+    if (cmd === "worker") {
+      const apiOrigin = typeof flags["api-origin"] === "string" ? flags["api-origin"] : undefined;
+      const mcpUrl = typeof flags["mcp-url"] === "string" ? flags["mcp-url"] : undefined;
+      const token =
+        typeof flags.token === "string" && flags.token.trim()
+          ? flags.token.trim()
+          : String(process.env.POZOO_API_KEY || "").trim();
+      const workspaceSlug = typeof flags.workspace === "string" ? flags.workspace.trim() : "";
+      const workerId = typeof flags["worker-id"] === "string" ? flags["worker-id"].trim() : "";
+      const label = typeof flags.label === "string" ? flags.label.trim() : "";
+      const codexModel = typeof flags["codex-model"] === "string" ? flags["codex-model"].trim() : "";
+      const waitSeconds = parseNonNegativeNumberFlag(flags, "wait-seconds", 20);
+      const once = Boolean(flags.once);
+      const buffered = [];
+      const emit = (ev) => {
+        const line = JSON.stringify(ev);
+        if (writeStdout) writeStdout(line);
+        else buffered.push(line);
+      };
+      const summary = await runSalesWorker({
+        apiOrigin,
+        mcpUrl,
+        token,
+        workspaceSlug,
+        workerId,
+        label,
+        codexModel,
+        waitSeconds,
+        once,
+        fetchImpl,
+        ...(workerExecutor ? { executor: workerExecutor } : {}),
+        signal,
+        retryDelaysMs,
+        onLog: emit,
+      });
+      if (asJson && !writeStdout) {
+        return { exitCode: 0, text: JSON.stringify(summary, null, 2) };
+      }
+      return { exitCode: 0, text: buffered.join("\n") };
     }
 
     if (cmd === "watch") {

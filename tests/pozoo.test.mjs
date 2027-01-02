@@ -10,6 +10,7 @@ import { PACKAGE_NAME, PACKAGE_VERSION, POZOO_SERVER, PRODUCTS, resolveProduct }
 import { installSkill } from "../src/install-skill.mjs";
 import { verifyRemoteMcpOAuth } from "../src/mcp-check.mjs";
 import { runPozooCli } from "../src/setup-cli.mjs";
+import { parseCodexJsonlLine } from "../src/worker.mjs";
 
 test("pozoo CLI --version, --help, and resolveProduct work offline", async () => {
   const v = await runPozooCli(["--version"]);
@@ -801,5 +802,90 @@ test("configureClients strips unmarked Codex [mcp_servers.<name>.*] subtables wi
     assert.equal((after.match(/^\[mcp_servers\.pozoo\]$/gm) || []).length, 1);
   } finally {
     await fs.rm(home, { recursive: true, force: true });
+  }
+});
+
+test("pozoo worker claims queued sales task outbound, executes local agent, and reports completion", async () => {
+  const reports = [];
+  let claimedOnce = false;
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    if (req.headers.authorization !== "Bearer tok_worker_test") {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: { code: "authentication_required" } }));
+      return;
+    }
+    if (req.url === "/v1/sales/worker/claim" && req.method === "POST") {
+      const task = claimedOnce
+        ? null
+        : {
+            id: "sat_fixture_001",
+            workspaceSlug: "arrow",
+            threadId: "th_001",
+            topicId: "",
+            kind: "inbound_message",
+            instruction: "Buyer asked for SASO cert",
+          };
+      claimedOnce = true;
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ task }));
+      return;
+    }
+    if (req.url === "/v1/sales/worker/tasks/sat_fixture_001/report" && req.method === "POST") {
+      reports.push(body);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ task: { id: "sat_fixture_001", ...body } }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const res = await runPozooCli(
+      ["worker", "--api-origin", origin, "--workspace", "arrow", "--token", "tok_worker_test", "--once", "--json"],
+      {
+        workerExecutor: async ({ task }) => ({
+          ok: true,
+          summary: `Drafted SASO reply for ${task.threadId}`,
+          aiModel: "Codex Local Test",
+        }),
+      },
+    );
+    assert.equal(res.exitCode, 0, res.text);
+    const parsed = JSON.parse(res.text);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.processed, 1);
+    assert.equal(reports.length, 2);
+    assert.equal(reports[0].status, "running");
+    assert.equal(reports[0].workerId, parsed.workerId);
+    assert.equal(reports[1].status, "done");
+    assert.equal(reports[1].workerId, parsed.workerId);
+    assert.match(reports[1].resultSummary, /Drafted SASO reply/);
+
+    // Reject shell-injection characters in --codex-model
+    const badModel = await runPozooCli([
+      "worker",
+      "--api-origin",
+      origin,
+      "--token",
+      "tok_worker_test",
+      "--codex-model",
+      "gpt-5 & calc.exe",
+      "--once",
+    ]);
+    assert.equal(badModel.exitCode, 1);
+    assert.match(badModel.text, /Invalid --codex-model/);
+
+    // Verify Codex JSONL parser extracts agent_message instead of turn.completed token usage
+    const state = { lastAgentMessage: "", lastError: "", fallbackText: "" };
+    parseCodexJsonlLine(JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "已更新利雅得客户 SASO 草稿。" } }), state);
+    parseCodexJsonlLine(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 1200, output_tokens: 90 } }), state);
+    assert.equal(state.lastAgentMessage, "已更新利雅得客户 SASO 草稿。");
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
   }
 });
